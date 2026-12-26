@@ -1,0 +1,35 @@
+name: clean machine
+# Installs the public Munu release on machines that never saw it, starts it, and keeps pictures and numbers.
+on:
+  push:
+    branches: [clean-machine]
+permissions:
+  contents: read
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: ./win.ps1
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.os }}", path: out, if-no-files-found: warn }
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash mac.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.os }}", path: out, if-no-files-found: warn }
