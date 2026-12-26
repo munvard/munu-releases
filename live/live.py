@@ -374,6 +374,7 @@ def change():
 
 def friend():
     """Words to somebody else in the room do not stop the work; then one more early website."""
+    farther(0.4)  # the change scene keeps its voice as loud as the person: the hardest room
     talk("colours", "Moonoo, write a list of ten colours in Notepad.", secs=4)
     talk("friend", "No, he is not coming today. I asked him yesterday at school.", secs=40)
     text = " ".join(notepad()).lower()

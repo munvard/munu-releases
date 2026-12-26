@@ -179,7 +179,7 @@ def job():
             say(f"PHONE {time.time() - t:.0f} s: " + " | ".join(w for w in now if w not in before)[:700])
         if time.time() - still > (20 if "Answered in" in " ".join(now) else 60):
             break
-        for b in ("Allow", "Yes", "Approve", "Send"):
+        for b in ("Allow", "Yes", "Approve", "Send", "Run"):
             c = find(b, 0.2, ("Button",))
             if c:
                 say(f"ASKED on the computer: {c.Name}")
