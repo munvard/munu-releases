@@ -8,6 +8,7 @@ Writes live-out/steps.txt. usage: python live.py <Munu.exe>
 import os, subprocess, sys, threading, time, wave, winsound
 from pathlib import Path
 
+import person
 import uiautomation as ui
 from PIL import ImageGrab
 
@@ -48,6 +49,13 @@ def shot(name):
     global shots
     shots += 1
     ImageGrab.grab(all_screens=True).convert("RGB").save(OUT / f"{shots:02}-{name}.jpg", quality=80)
+
+
+def munu():
+    """Munu, started the way a person starts it. These machines run everything as administrator, and then Munu
+    keeps its hands off the other apps: so it gets a normal person's rights."""
+    pid, admin = person.start([EXE], HOME, {**os.environ, "MUNU_HOME": str(HOME)})
+    say(f"Munu started, {'ADMINISTRATOR' if admin else 'normal rights'}")
 
 
 def munu_pids():
@@ -247,7 +255,7 @@ def first_act():
 def typed(question, expect, name, secs=45, app=None):
     """Ctrl+Alt+Space from any app, the question, Enter, and the answer on the screen."""
     if app:
-        subprocess.run(["runas", "/trustlevel:0x20000", app])  # a normal person's Notepad, as Munu is
+        person.start([app], HOME, dict(os.environ))  # a normal person's Notepad, as Munu is
         time.sleep(4)
     ui.SendKeys("{Ctrl}{Alt}{Space}", waitTime=1.0)
     box = find("Ask Munu anything", 5, ("Edit",))
@@ -298,13 +306,9 @@ def spoken(name, text, secs=25):
 
 
 def main():
-    env = {**os.environ, "MUNU_HOME": str(HOME)}
     stop = record() if SOUND else lambda: None
     room = cafe() if NOISE else None  # noqa: F841 (kept alive)
-    if SOUND:
-        subprocess.Popen([EXE], env=env, cwd=str(HOME))
-    else:  # these machines run everything as administrator, and then Munu keeps its hands off: a normal person's rights
-        subprocess.run(["runas", "/trustlevel:0x20000", EXE], env=env, cwd=str(HOME))
+    munu()
     hit, s = wait_words("Try now", secs=60)
     ok(bool(hit), f"the first card is up after {s:.1f} s")
     look("first")

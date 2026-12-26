@@ -7,7 +7,7 @@ import hashlib, os, re, subprocess, sys, time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "live"))
-from live import HOME, OUT, find, look, ok, press, run, say, shot, tree, wait_words, words
+from live import HOME, OUT, find, look, munu, ok, press, run, say, shot, tree, wait_words, words
 import ph
 import uiautomation as ui
 from ph import adb, attr, link, nodes, pfind, phone_up, plook, pshot, ptap, ptype, pwords, sh  # noqa: F401
@@ -29,7 +29,7 @@ JOBS = {
 
 
 def computer_up():
-    subprocess.Popen([EXE], env={**os.environ, "MUNU_HOME": str(HOME)}, cwd=str(HOME))
+    munu()
     wait_words("Try now", secs=60)
     press("Try now")
     time.sleep(8)
@@ -49,7 +49,7 @@ def computer_up():
             break
     time.sleep(3)
     look("first-run-left")
-    subprocess.Popen([EXE], env={**os.environ, "MUNU_HOME": str(HOME)}, cwd=str(HOME))  # started again: Settings
+    munu()  # started again: Settings
     time.sleep(6)
     look("settings")
 
