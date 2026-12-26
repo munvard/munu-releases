@@ -21,8 +21,8 @@ jobs:
       - run: pip install -q uiautomation pillow
       - shell: pwsh
         run: |
-          $v = (Get-Content version.txt).Trim(); $f = "Munu-$v-windows-x64-setup.exe"
-          Invoke-WebRequest "https://github.com/munvard/munu-releases/releases/download/v$v/$f" -OutFile $f
+          $v = (Get-Content live/version.txt).Trim(); $f = "Munu-$v-windows-x64-setup.exe"
+          Invoke-WebRequest "https://github.com/munvard/munu-releases/releases/download/$(Get-Content live/tag.txt)/$f" -OutFile $f
           Start-Process ".\$f" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
           Get-Process WindowsTerminal,conhost -ErrorAction SilentlyContinue | Out-Null
           python -X utf8 live/live.py "$env:LOCALAPPDATA\Programs\Munu\Munu.exe"

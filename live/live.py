@@ -116,6 +116,57 @@ def tops():
     return [(w.ProcessId, w.ClassName, w.Name) for w in ui.GetRootControl().GetChildren() if w.Name and w.ProcessId not in pids]
 
 
+def first_act():
+    """The card "Say one thing to me": wait until it listens, say it, and see the browser open."""
+    t = time.time()
+    hit, _ = wait_words("Talk now", "listening", "failed to initialize", secs=120)
+    look("ready")
+    ok(hit not in (None, "failed to initialize"), f"it is ready to listen {time.time() - t:.1f} s after the pages")
+    before, t = set(tops()), time.time()
+    if find("Talk now", 1):
+        press("Talk now", 1)
+        time.sleep(0.8)
+    speak("command", "Find a pancake recipe on YouTube.")
+    new = set()
+    while time.time() - t < 60 and not new:
+        time.sleep(0.5)
+        new = {w for w in set(tops()) - before if any(x in w[2].lower() for x in ("youtube", "edge", "chrome", "firefox"))}
+    ok(bool(new), f"the browser opened {time.time() - t:.1f} s after the words: {new}")
+    for i in range(3):
+        time.sleep(4)
+        look(f"act-{i}")
+    for b in ("Done", "Continue", "Start", "Finish", "Close", "Finish later", "Skip"):
+        if find(b, 1, ("Button",)):
+            press(b, 1)
+            time.sleep(2)
+            look("after-" + b.replace(" ", "-"))
+            if not find("Finish", 1, ("Button",)):
+                break
+
+
+def typed(question, expect, name, secs=45, app=None):
+    """Ctrl+Alt+Space from any app, the question, Enter, and the answer on the screen."""
+    if app:
+        subprocess.Popen([app])
+        time.sleep(4)
+    ui.SendKeys("{Ctrl}{Alt}{Space}", waitTime=1.0)
+    box = find("", 5, ("Edit",))
+    look(name + "-box")
+    if not ok(bool(box), "the typing box opens with Ctrl+Alt+Space"):
+        return
+    had = set(words())
+    ui.SendKeys(question, interval=0.02)
+    ui.SendKeys("{Enter}")
+    t = time.time()
+    while time.time() - t < secs:
+        time.sleep(0.5)
+        new = [w for w in words() if w not in had and question[:12] not in w and len(w) > 9]
+        if (expect and any(expect in w for w in new)) or (not expect and time.time() - t > secs - 1 and new):
+            break
+    ok(not expect or any(expect in w for w in new), f"'{question}': {time.time() - t:.1f} s, new on the screen: {new}")
+    look(name)
+
+
 def main():
     env = {**os.environ, "MUNU_HOME": str(HOME), "MUNU_FAKE_MIC_DIR": str(MIC)}
     subprocess.Popen([EXE], env=env, cwd=str(HOME))
@@ -141,18 +192,9 @@ def main():
                 break
         time.sleep(3)
         look(f"page-{step}")
-    before = set(tops())
-    speak("command", "Find a pancake recipe on YouTube")
-    time.sleep(3)
-    if find("Talk now", 2):
-        press("Talk now", 2)
-        time.sleep(1)
-        speak("command2", "Find a pancake recipe on YouTube")
-    for i in range(5):
-        time.sleep(4)
-        look(f"talk-{i}")
-    say("NEW WINDOWS " + str(set(tops()) - before))
-    log = HOME / "logs" / "munu.jsonl"
+    first_act()
+    typed("What is 18.5 percent of 2,460?", "455", "calculator-free")
+    typed("Show me how to make the text bigger in Notepad", None, "teach", secs=60, app="notepad.exe")
     for p in HOME.rglob("*.jsonl"):
         (OUT / p.name).write_bytes(p.read_bytes())
 
