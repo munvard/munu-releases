@@ -1,9 +1,11 @@
 """A new person's first minutes with the public Munu, on a clean Windows: real installer, real server, real mouse.
 
-Presses Munu's own buttons by their names, speaks through the test microphone (MUNU_FAKE_MIC_DIR) with a
-Windows voice, types, and photographs every step. Writes live-out/steps.txt. usage: python live.py <Munu.exe>
+Presses Munu's own buttons by their names, talks with a Windows voice, types, and photographs every step.
+LIVE_SOUND=1: a virtual cable is the speaker and the microphone, so Munu hears the voice (and itself) for real,
+and all of it is recorded in sound.wav. Without it the computer has no microphone and no speaker at all.
+Writes live-out/steps.txt. usage: python live.py <Munu.exe>
 """
-import ctypes, json, os, subprocess, sys, time
+import os, subprocess, sys, threading, time, wave, winsound
 from pathlib import Path
 
 import uiautomation as ui
@@ -11,8 +13,8 @@ from PIL import ImageGrab
 
 EXE, OUT = sys.argv[1], Path("live-out")
 OUT.mkdir(exist_ok=True)
-HOME, MIC = Path(os.environ["RUNNER_TEMP"]) / "munu-live", Path(os.environ["RUNNER_TEMP"]) / "mic"
-HOME.mkdir(exist_ok=True), MIC.mkdir(exist_ok=True)
+HOME, SOUND = Path(os.environ["RUNNER_TEMP"]) / "munu-live", os.environ.get("LIVE_SOUND") == "1"
+HOME.mkdir(exist_ok=True)
 T0, fails, shots = time.time(), 0, 0
 ui.SetGlobalSearchTimeout(1)
 
@@ -99,16 +101,30 @@ def wait_words(*any_of, secs=60):
 
 
 def speak(name, text):
-    """One wav, 16 kHz mono, dropped whole into the microphone's folder."""
-    tmp = MIC.parent / f"{name}.wav"
+    """A Windows voice says it out of the speaker, which here is also the microphone. Returns when it ended."""
+    tmp = OUT / f"said-{name}.wav"
     code = f"""Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer
-$f=New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000,[System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen,[System.Speech.AudioFormat.AudioChannel]::Mono)
-$s.SetOutputToWaveFile('{tmp}',$f); $s.Speak('{text}'); $s.Dispose()"""
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", code], capture_output=True, text=True)
+$s.SetOutputToWaveFile('{tmp.resolve()}'); $s.Speak('{text}'); $s.Dispose()"""
     if not tmp.exists():
-        return ok(False, "a voice for the test: " + r.stderr[:200])
-    os.replace(tmp, MIC / tmp.name)
+        r = subprocess.run(["powershell", "-NoProfile", "-Command", code], capture_output=True, text=True)
+        if not tmp.exists():
+            return ok(False, "a voice for the test: " + r.stderr[:200])
+    winsound.PlaySound(str(tmp), winsound.SND_FILENAME)
     say(f"SPOKE {text}")
+
+
+def record():
+    """Everything on the cable, from the first second to the last: the voice and Munu's answers."""
+    import sounddevice as sd
+
+    for d in sd.query_devices():
+        say(f"DEVICE {d['name']} in {d['max_input_channels']} out {d['max_output_channels']}")
+    w = wave.open(str(OUT / "sound.wav"), "wb")
+    w.setnchannels(1), w.setsampwidth(2), w.setframerate(48000)
+    say("SOUND starts")
+    stream = sd.RawInputStream(samplerate=48000, channels=1, dtype="int16", callback=lambda d, *_: w.writeframes(bytes(d)))
+    stream.start()
+    return lambda: (stream.stop(), stream.close(), w.close())
 
 
 def tops():
@@ -122,11 +138,14 @@ def first_act():
     hit, _ = wait_words("Talk now", "listening", "failed to initialize", secs=120)
     look("ready")
     ok(hit not in (None, "failed to initialize"), f"it is ready to listen {time.time() - t:.1f} s after the pages")
-    before, t = set(tops()), time.time()
-    if find("Talk now", 1):
-        press("Talk now", 1)
-        time.sleep(0.8)
-    speak("command", "Find a pancake recipe on YouTube.")
+    before = set(tops())
+    if SOUND:
+        press("Talk now", 2)
+        time.sleep(1.0)
+        speak("command", "Find a pancake recipe on YouTube.")
+    else:
+        press("Do it now", 2)
+    t = time.time()
     new = set()
     while time.time() - t < 60 and not new:
         time.sleep(0.5)
@@ -150,7 +169,7 @@ def typed(question, expect, name, secs=45, app=None):
         subprocess.Popen([app])
         time.sleep(4)
     ui.SendKeys("{Ctrl}{Alt}{Space}", waitTime=1.0)
-    box = find("", 5, ("Edit",))
+    box = find("Ask Munu anything", 5, ("Edit",))
     look(name + "-box")
     if not ok(bool(box), "the typing box opens with Ctrl+Alt+Space"):
         return
@@ -167,8 +186,36 @@ def typed(question, expect, name, secs=45, app=None):
     look(name)
 
 
+def lesson(how, secs=60):
+    """Munu shows it on the screen: its board or its pointer comes, not only words. A picture every 3 s."""
+    t, had, first = time.time(), set(words()), None
+    while time.time() - t < secs:
+        time.sleep(3)
+        new = [w for w in words() if w not in had]
+        shot(f"lesson-{int(time.time() - t)}")
+        if new and first is None:
+            first = time.time() - t
+            say(f"LESSON first after {first:.1f} s: {new[:12]}")
+    look("lesson-end")
+    ok(first is not None, f"{how}: something new on the screen after {first or secs:.1f} s")
+
+
+def spoken(name, text, secs=25):
+    """Said by name from across the room: no key, no button."""
+    had = set(words())
+    speak(name, text)
+    t, new = time.time(), []
+    while time.time() - t < secs and not new:
+        time.sleep(0.3)
+        new = [w for w in words() if w not in had and len(w) > 9]
+    ok(bool(new), f"'{text}' by voice: {time.time() - t:.1f} s, {new[:6]}")
+    time.sleep(8)
+    look(name)
+
+
 def main():
-    env = {**os.environ, "MUNU_HOME": str(HOME), "MUNU_FAKE_MIC_DIR": str(MIC)}
+    env = {**os.environ, "MUNU_HOME": str(HOME)}
+    stop = record() if SOUND else lambda: None
     subprocess.Popen([EXE], env=env, cwd=str(HOME))
     hit, s = wait_words("Try now", secs=60)
     ok(bool(hit), f"the first card is up after {s:.1f} s")
@@ -183,8 +230,9 @@ def main():
         if "youtube" in now:
             break
         if "microphone" in now or "say something" in now:
-            speak(f"hello{step}", "Hello there, can you hear me now?")
-            time.sleep(9)
+            if SOUND:
+                speak("hello", "Hello there, can you hear me now?")
+                time.sleep(6)
             look(f"mic-{step}")
         for b in ("Yes", "Allow", "Continue", "Next", "Skip"):
             if find(b, 1):
@@ -193,8 +241,16 @@ def main():
         time.sleep(3)
         look(f"page-{step}")
     first_act()
-    typed("What is 18.5 percent of 2,460?", "455", "calculator-free")
-    typed("Show me how to make the text bigger in Notepad", None, "teach", secs=60, app="notepad.exe")
+    if SOUND:
+        spoken("france", "Munu, what is the capital of France?")
+        subprocess.Popen(["notepad.exe"])
+        time.sleep(4)
+        speak("teach", "Munu, show me how to make the text bigger in Notepad.")
+    else:
+        typed("What is 18.5 percent of 2,460?", "455", "calculator-free")
+        typed("Show me how to make the text bigger in Notepad", None, "teach", secs=1, app="notepad.exe")
+    lesson("teach")
+    stop()
     for p in HOME.rglob("*.jsonl"):
         (OUT / p.name).write_bytes(p.read_bytes())
 
