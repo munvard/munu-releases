@@ -1,7 +1,7 @@
 """A new person's first minutes with the public Munu, on a clean Windows: real installer, real server, real mouse.
 
 Presses Munu's own buttons by their names, talks with a Windows voice, types, and photographs every step.
-LIVE_SOUND=1: a virtual cable is the speaker and the microphone, so Munu hears the voice (and itself) for real,
+LIVE_SOUND=1 (or noise: a cafe under it all): a virtual cable is the speaker and the microphone, so Munu hears the voice (and itself) for real,
 and all of it is recorded in sound.wav. Without it the computer has no microphone and no speaker at all.
 Writes live-out/steps.txt. usage: python live.py <Munu.exe>
 """
@@ -13,7 +13,9 @@ from PIL import ImageGrab
 
 EXE, OUT = sys.argv[1], Path("live-out")
 OUT.mkdir(exist_ok=True)
-HOME, SOUND = Path(os.environ["RUNNER_TEMP"]) / "munu-live", os.environ.get("LIVE_SOUND") == "1"
+HOME, SOUND = Path(os.environ["RUNNER_TEMP"]) / "munu-live", os.environ.get("LIVE_SOUND", "0") != "0"
+NOISE = os.environ.get("LIVE_SOUND") == "noise"
+SPANISH = os.environ.get("LIVE_SOUND") == "es"  # a computer set to Spanish, and a Spanish voice
 HOME.mkdir(exist_ok=True)
 T0, fails, shots = time.time(), 0, 0
 ui.SetGlobalSearchTimeout(1)
@@ -102,6 +104,10 @@ def wait_words(*any_of, secs=60):
 
 def speak(name, text):
     """A Windows voice says it out of the speaker, which here is also the microphone. Returns when it ended."""
+    spanish = Path(__file__).parent / f"es-{name}.wav"
+    if SPANISH and spanish.exists():
+        winsound.PlaySound(str(spanish), winsound.SND_FILENAME)
+        return say(f"SPOKE in Spanish: {name}")
     tmp = OUT / f"said-{name}.wav"
     code = f"""Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer
 $s.SetOutputToWaveFile('{tmp.resolve()}'); $s.Speak('{text}'); $s.Dispose()"""
@@ -127,6 +133,51 @@ def record():
     return lambda: (stream.stop(), stream.close(), w.close())
 
 
+def cafe():
+    """Steady room noise under everything, about 15 dB under the voice."""
+    import numpy as np
+    import sounddevice as sd
+
+    rng, last = np.random.default_rng(1), [0.0]
+
+    def fill(out, n, *_):
+        x = rng.normal(0, 1, n)
+        for i in range(n):  # a one-pole low pass: a hum with hiss, like a fan and a street
+            last[0] = 0.97 * last[0] + 0.24 * x[i]
+            x[i] = last[0]
+        out[:, 0] = (x * 0.012).astype("float32")
+
+    s = sd.OutputStream(samplerate=16000, channels=1, dtype="float32", blocksize=1600, callback=fill)
+    s.start()
+    say("NOISE starts")
+    return s
+
+
+def loud():
+    """How loud the cable was over the last 1.5 s (Munu's own voice, when nobody else speaks)."""
+    import numpy as np
+
+    raw = (OUT / "sound.wav").read_bytes()[-int(1.5 * 96000):]
+    return float(np.sqrt(np.mean((np.frombuffer(raw[: len(raw) // 2 * 2], np.int16) / 32768.0) ** 2)))
+
+
+def talk_over():
+    """A long answer, and "stop" in the middle of it: Munu must fall silent."""
+    quiet = loud()
+    speak("story", "Moonoo, tell me a long story about the sea.")
+    t = time.time()
+    while time.time() - t < 30 and loud() < quiet + 0.01:
+        time.sleep(0.3)
+    if not ok(loud() >= quiet + 0.01, f"it speaks {time.time() - t:.1f} s after the question"):
+        return look("no-story")
+    time.sleep(4)
+    say(f"LOUD before the stop {loud():.3f}, the room {quiet:.3f}")
+    speak("stop", "Stop.")
+    time.sleep(3.5)
+    ok(loud() < quiet + 0.01, f"silent after Stop: {loud():.3f}")
+    look("stopped")
+
+
 def tops():
     pids = munu_pids()
     return [(w.ProcessId, w.ClassName, w.Name) for w in ui.GetRootControl().GetChildren() if w.Name and w.ProcessId not in pids]
@@ -141,6 +192,7 @@ def first_act():
     before = set(tops())
     if SOUND:
         press("Talk now", 2)
+        shot("talking")
         time.sleep(1.0)
         speak("command", "Find a pancake recipe on YouTube.")
     else:
@@ -216,6 +268,7 @@ def spoken(name, text, secs=25):
 def main():
     env = {**os.environ, "MUNU_HOME": str(HOME)}
     stop = record() if SOUND else lambda: None
+    room = cafe() if NOISE else None  # noqa: F841 (kept alive)
     subprocess.Popen([EXE], env=env, cwd=str(HOME))
     hit, s = wait_words("Try now", secs=60)
     ok(bool(hit), f"the first card is up after {s:.1f} s")
@@ -242,14 +295,12 @@ def main():
         look(f"page-{step}")
     first_act()
     if SOUND:
-        spoken("france", "Munu, what is the capital of France?")
-        subprocess.Popen(["notepad.exe"])
-        time.sleep(4)
-        speak("teach", "Munu, show me how to make the text bigger in Notepad.")
+        spoken("france", "Moonoo, what is the capital of France?")
+        talk_over()
     else:
         typed("What is 18.5 percent of 2,460?", "455", "calculator-free")
         typed("Show me how to make the text bigger in Notepad", None, "teach", secs=1, app="notepad.exe")
-    lesson("teach")
+        lesson("teach")
     stop()
     for p in HOME.rglob("*.jsonl"):
         (OUT / p.name).write_bytes(p.read_bytes())
