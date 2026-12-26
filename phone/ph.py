@@ -1,0 +1,128 @@
+"""The phone half: Munu for Android on an emulator, driven by the words on its screen."""
+import html, os, re, subprocess, time
+from pathlib import Path
+
+ADB, PKG = str(Path(os.environ["ANDROID_HOME"]) / "platform-tools" / "adb.exe"), "com.munetic.munu"
+ok = say = OUT = None
+shots = 0
+
+
+def setup(ok_, say_, out):
+    global ok, say, OUT
+    ok, say, OUT = ok_, say_, Path(out)
+
+
+def adb(*a, raw=False):
+    r = subprocess.run([ADB, *a], capture_output=True)
+    return r.stdout if raw else r.stdout.decode("utf8", "replace")
+
+
+def sh(c):
+    return adb("shell", c)
+
+
+def nodes():
+    x = sh("rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml")
+    return [html.unescape(m[0]) for m in re.finditer(r"<node [^>]*?>", x)]
+
+
+def attr(n, k):
+    m = re.search(rf' {k}="([^"]*)"', n)
+    return m[1] if m else ""
+
+
+def pwords():
+    out = []
+    for n in nodes():
+        for k in ("text", "content-desc"):
+            v = attr(n, k)
+            if v and v not in out:
+                out.append(v)
+    return out
+
+
+def pshot(name):
+    global shots
+    shots += 1
+    (OUT / f"p{shots:02}-{name}.png").write_bytes(adb("exec-out", "screencap", "-p", raw=True))
+
+
+def plook(name):
+    pshot(name)
+    say(f"PHONE {name}: " + " | ".join(pwords())[:1500])
+
+
+def pfind(*labels, secs=15):
+    end = time.time() + secs
+    while True:
+        all_ = nodes()
+        for label in labels:
+            for exact in (True, False):
+                for n in all_:
+                    for k in ("text", "content-desc", "hint"):
+                        v = attr(n, k)
+                        if (v == label) if exact else (v and label.lower() in v.lower()):
+                            a, b, c, d = map(int, re.findall(r"\d+", attr(n, "bounds")))
+                            return label, (a + c) // 2, (b + d) // 2
+        if time.time() > end:
+            return None
+
+
+def ptap(*labels, secs=15, must=True):
+    p = pfind(*labels, secs=secs)
+    if must:
+        ok(bool(p), f"the phone shows {labels}")
+    if not p:
+        if must:
+            plook("no-" + re.sub(r"\W+", "-", labels[0])[:20])
+        return None
+    sh(f"input tap {p[1]} {p[2]}")
+    time.sleep(1.5)
+    return p[0]
+
+
+def ptype(text):
+    sh("input text '" + text.replace("'", "").replace(" ", "%s") + "'")
+    time.sleep(1)
+
+
+def link(route):
+    sh(f"am start -a android.intent.action.VIEW -d 'munu://{route}' {PKG}")
+    time.sleep(4)
+
+
+def phone_up(APK):
+    """The phone is started by the workflow; wait for it, install Munu, open it and pass the first pages."""
+    t = time.time()
+    while time.time() - t < 600 and sh("getprop sys.boot_completed").strip() != "1":
+        time.sleep(4)
+    say(f"PHONE up after {time.time() - t:.0f} s more")
+    time.sleep(15)
+    out = adb("install", "-r", "-g", APK)
+    ok("Success" in out, "Munu for Android installs: " + out.strip()[-120:])
+    sh(f"am start -n {PKG}/.MainActivity")
+    time.sleep(12)
+    plook("first")
+    for label in ("I already use Munu on my computer", "Scan the code on my computer", "I agree"):
+        ptap(label, secs=20)
+    ptap("Connect my computer", secs=6, must=False)
+    plook("ready-to-pair")
+
+
+def boxes():
+    return [n for n in nodes() if attr(n, "class").endswith("EditText")]
+
+
+def type_code(six, address):
+    """No camera and no account: the code and the address the computer shows."""
+    ptap("Type the code instead")
+    ptap("Type the computer's address instead")
+    for i, text in enumerate((six, address)):
+        b = boxes()
+        if ok(len(b) > i, f"field {i + 1} is there"):
+            x = list(map(int, re.findall(r"\d+", attr(b[i], "bounds"))))
+            sh(f"input tap {(x[0] + x[2]) // 2} {(x[1] + x[3]) // 2}")
+            time.sleep(1)
+            ptype(text)
+    plook("pair-typed")
+    ptap("Pair")
