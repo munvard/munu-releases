@@ -1,13 +1,30 @@
 name: probe
-on: {push: {branches: [clean-machine], paths: ['probe/**']}}
+on:
+  push:
+    branches: [clean-machine]
+    paths: ['probe/**']
+permissions:
+  contents: read
 jobs:
-  windows:
-    strategy: {fail-fast: false, matrix: {os: [windows-2025, windows-11-arm]}}
+  accel:
+    strategy:
+      fail-fast: false
+      matrix: { os: [windows-2025, windows-2022] }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v5
-      - run: python -m pip install -q PySide6-Essentials; python probe/rude.py | Tee-Object probe-out.txt
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with: {name: "probe-${{ matrix.os }}", path: probe-out.txt}
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          Get-ComputerInfo -Property HyperV*,OsTotalVisibleMemorySize,CsProcessors | fl
+          (Get-WindowsOptionalFeature -Online | ? FeatureName -match 'Hyper|Virtual') | ft FeatureName,State
+          $sdk = $env:ANDROID_HOME; if (-not $sdk) { $sdk = $env:ANDROID_SDK_ROOT }; "sdk $sdk"
+          $m = "$sdk\cmdline-tools\latest\bin\sdkmanager.bat"
+          (1..20 | % { 'y' }) | & $m 'emulator' 'platform-tools' 'system-images;android-35;google_apis;x86_64' | Select-Object -Last 3
+          & "$sdk\emulator\emulator.exe" -accel-check
+          'no' | & "$sdk\cmdline-tools\latest\bin\avdmanager.bat" create avd -n t -k 'system-images;android-35;google_apis;x86_64' -d pixel_6 | Select-Object -Last 2
+          Start-Process "$sdk\emulator\emulator.exe" -ArgumentList '-avd','t','-no-window','-no-audio','-no-boot-anim','-gpu','swiftshader_indirect','-no-snapshot','-memory','3072' -RedirectStandardOutput emu.log -RedirectStandardError emu.err
+          $adb = "$sdk\platform-tools\adb.exe"; $t = Get-Date
+          while (((Get-Date) - $t).TotalSeconds -lt 600) { $b = (& $adb shell getprop sys.boot_completed 2>$null); if ("$b".Trim() -eq '1') { break }; Start-Sleep 5 }
+          "booted '$b' after $([int]((Get-Date) - $t).TotalSeconds) s"
+          Get-Content emu.log -Tail 25; Get-Content emu.err -Tail 10
