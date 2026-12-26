@@ -22,7 +22,11 @@ def sh(c):
 
 
 def nodes():
-    x = sh("rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml")
+    for _ in range(4):  # a slow phone is not idle at once, and then there is no picture of its words
+        x = sh("rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml >/dev/null; cat /sdcard/u.xml")
+        if "<node" in x:
+            break
+        time.sleep(1)
     return [html.unescape(m[0]) for m in re.finditer(r"<node [^>]*?>", x)]
 
 
@@ -52,7 +56,7 @@ def plook(name):
     say(f"PHONE {name}: " + " | ".join(pwords())[:1500])
 
 
-def pfind(*labels, secs=15):
+def pfind(*labels, secs=60):
     end = time.time() + secs
     while True:
         all_ = nodes()
@@ -68,7 +72,7 @@ def pfind(*labels, secs=15):
             return None
 
 
-def ptap(*labels, secs=15, must=True):
+def ptap(*labels, secs=60, must=True):
     p = pfind(*labels, secs=secs)
     if must:
         ok(bool(p), f"the phone shows {labels}")
@@ -100,12 +104,14 @@ def phone_up(APK):
     time.sleep(15)
     out = adb("install", "-r", "-g", APK)
     ok("Success" in out, "Munu for Android installs: " + out.strip()[-120:])
+    for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+        sh(f"settings put global {k} 0")
     sh(f"am start -n {PKG}/.MainActivity")
     time.sleep(12)
     plook("first")
     for label in ("I already use Munu on my computer", "Scan the code on my computer", "I agree"):
-        ptap(label, secs=20)
-    ptap("Connect my computer", secs=6, must=False)
+        ptap(label, secs=90)
+    ptap("Connect my computer", "Type the code instead", secs=60, must=False)
     plook("ready-to-pair")
 
 
@@ -115,7 +121,7 @@ def boxes():
 
 def type_code(six, address):
     """No camera and no account: the code and the address the computer shows."""
-    ptap("Type the code instead")
+    ptap("Type the code instead", must=False, secs=20)
     ptap("Type the computer's address instead")
     for i, text in enumerate((six, address)):
         b = boxes()

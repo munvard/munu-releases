@@ -19,6 +19,15 @@ SPANISH = os.environ.get("LIVE_SOUND") == "es"  # a computer set to Spanish, and
 HOME.mkdir(exist_ok=True)
 T0, fails, shots = time.time(), 0, 0
 ui.SetGlobalSearchTimeout(1)
+ES = {
+    "Try now": "Probar ahora", "Talk now": "Hablar ahora", "Do it now": "Hacerlo ahora", "Skip": "Omitir", "Yes": "Sí",
+    "Allow": "Permitir", "Continue": "Continuar", "Finish later": "Terminar después", "Done": "Listo", "Start": "Empezar",
+    "Close": "Cerrar", "Finish": "Terminar", "say something": "puedo oírte", "microphone": "micrófono",
+}
+
+
+def its(word):
+    return ES.get(word, word) if SPANISH else word
 
 
 def say(line):
@@ -74,7 +83,7 @@ def look(name):
 
 
 def find(name, secs=20, kinds=("Button", "CheckBox", "RadioButton", "Edit", "ListItem", "TabItem", "Hyperlink")):
-    end = time.time() + secs
+    end, name = time.time() + secs, its(name)
     while time.time() < end:
         hits = [c for c, k, n in tree() if k in kinds and n.lower().startswith(name.lower())]
         if hits:
@@ -96,7 +105,7 @@ def wait_words(*any_of, secs=60):
     while time.time() < end:
         all_ = " | ".join(words()).lower()
         for w in any_of:
-            if w.lower() in all_:
+            if its(w).lower() in all_:
                 return w, time.time() - t
         time.sleep(0.4)
     return None, secs
@@ -180,13 +189,13 @@ def talk_over():
 
 def tops():
     pids = munu_pids()
-    return [(w.ProcessId, w.ClassName, w.Name) for w in ui.GetRootControl().GetChildren() if w.Name and w.ProcessId not in pids]
+    return [(w.ProcessId, w.ClassName, w.Name) for w in ui.GetRootControl().GetChildren() if w.ProcessId not in pids]
 
 
 def first_act():
     """The card "Say one thing to me": wait until it listens, say it, and see the browser open."""
     t = time.time()
-    hit, _ = wait_words("Talk now", "listening", "failed to initialize", secs=120)
+    hit, _ = wait_words("Talk now", "Do it now", "listening", "failed to initialize", secs=120)
     look("ready")
     ok(hit not in (None, "failed to initialize"), f"it is ready to listen {time.time() - t:.1f} s after the pages")
     before = set(tops())
@@ -201,7 +210,7 @@ def first_act():
     new = set()
     while time.time() - t < 60 and not new:
         time.sleep(0.5)
-        new = {w for w in set(tops()) - before if any(x in w[2].lower() for x in ("youtube", "edge", "chrome", "firefox"))}
+        new = {w for w in set(tops()) - before if w[1] in ("Chrome_WidgetWin_1", "MozillaWindowClass")}
     ok(bool(new), f"the browser opened {time.time() - t:.1f} s after the words: {new}")
     for i in range(3):
         time.sleep(4)
@@ -263,6 +272,7 @@ def spoken(name, text, secs=25):
     ok(bool(new), f"'{text}' by voice: {time.time() - t:.1f} s, {new[:6]}")
     time.sleep(8)
     look(name)
+    return " | ".join(w for w in words() if w not in had)
 
 
 def main():
@@ -282,7 +292,7 @@ def main():
         now = " | ".join(words()).lower()
         if "youtube" in now:
             break
-        if "microphone" in now or "say something" in now:
+        if its("microphone") in now or its("say something") in now:
             if SOUND:
                 speak("hello", "Hello there, can you hear me now?")
                 time.sleep(6)
@@ -295,7 +305,8 @@ def main():
         look(f"page-{step}")
     first_act()
     if SOUND:
-        spoken("france", "Moonoo, what is the capital of France?")
+        said = spoken("france", "Moonoo, what is the capital of France?")
+        ok("Paris" in said or "París" in said, "it knows the capital: " + said[:200])
         talk_over()
     else:
         typed("What is 18.5 percent of 2,460?", "455", "calculator-free")

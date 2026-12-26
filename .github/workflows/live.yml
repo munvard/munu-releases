@@ -30,6 +30,8 @@ jobs:
         run: |
           $v = (Get-Content live/version.txt).Trim(); $f = "Munu-$v-windows-x64-setup.exe"
           Invoke-WebRequest "https://github.com/munvard/munu-releases/releases/download/$(Get-Content live/tag.txt)/$f" -OutFile $f
+          Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Cryptography' MachineGuid ([guid]::NewGuid().ToString())  # each runner is a copy of one image: a person of its own
+          $e = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge'; New-Item $e -Force | Out-Null; Set-ItemProperty $e HideFirstRunExperience 1 -Type DWord
           Start-Process ".\$f" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
           python -X utf8 live/live.py "$env:LOCALAPPDATA\Programs\Munu\Munu.exe"
       - if: always()
