@@ -306,11 +306,16 @@ def main():
         (OUT / p.name).write_bytes(p.read_bytes())
 
 
-try:
-    main()
-except Exception as exc:
-    import traceback
+def run(test):
+    try:
+        test()
+    except Exception:
+        import traceback
 
-    ok(False, "the test itself broke: " + traceback.format_exc()[-900:])
-    shot("broke")
-say(f"{fails} failed")
+        ok(False, "the test itself broke: " + traceback.format_exc()[-900:])
+        shot("broke")
+    say(f"{fails} failed")
+
+
+if __name__ == "__main__":
+    run(main)

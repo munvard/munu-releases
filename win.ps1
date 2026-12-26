@@ -11,13 +11,14 @@ function Shot($name) {
 "$((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version) cores $env:NUMBER_OF_PROCESSORS" | Tee-Object out/result.txt
 function Get-Setup($v) {
   $f = "Munu-$v-windows-x64-setup.exe"
-  Invoke-WebRequest "https://github.com/munvard/munu-releases/releases/download/v$v/$f" -OutFile $f
+  $tag = ((Test-Path tag.txt) -and $v -eq $new) ? (Get-Content tag.txt).Trim() : "v$v"  # a test build of the new version
+  Invoke-WebRequest "https://github.com/munvard/munu-releases/releases/download/$tag/$f" -OutFile $f
   $sig = Get-AuthenticodeSignature $f
   "signature of ${v}: $($sig.Status)" | Tee-Object -Append out/result.txt | Out-Host
   $f
 }
 function Install($f) {
-  $t = Measure-Command { $p = Start-Process ".\$f" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait -PassThru; $script:code = $p.ExitCode }
+  $t = Measure-Command { $p = Start-Process ".\$f" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/LOG=$PWD\out\setup-$((Get-ChildItem out/setup-*.txt).Count).txt" -Wait -PassThru; $script:code = $p.ExitCode }
   Say ($script:code -eq 0) "install $f, exit $($script:code), $([int]$t.TotalSeconds) s"
 }
 function Run-Check($arg) {

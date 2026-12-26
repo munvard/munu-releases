@@ -3,7 +3,7 @@ name: clean machine
 on:
   push:
     branches: [clean-machine]
-    paths-ignore: ['probe/**', 'live/**', '.github/workflows/live.yml', '.github/workflows/probe.yml']
+    paths-ignore: ['probe/**', 'live/**', 'phone/**', '.github/workflows/phone.yml', '.github/workflows/live.yml', '.github/workflows/probe.yml']
 permissions:
   contents: read
 jobs:

@@ -1,0 +1,41 @@
+name: phone controls computer
+on:
+  push:
+    branches: [clean-machine]
+    paths: ['phone/**']
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { jobs: '${{ steps.p.outputs.jobs }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: echo "jobs=$(tr -d '\n' < phone/jobs.json)" >> "$GITHUB_OUTPUT"
+  windows:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: { job: '${{ fromJson(needs.plan.outputs.jobs) }}' }
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q uiautomation pillow openpyxl reportlab
+      - shell: pwsh
+        run: |
+          $sdk = $env:ANDROID_HOME; $img = 'system-images;android-35;google_apis;x86_64'
+          (1..20 | % { 'y' }) | & "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" 'emulator' 'platform-tools' $img | Select-Object -Last 1
+          'no' | & "$sdk\cmdline-tools\latest\bin\avdmanager.bat" create avd -n t -k $img -d pixel_6 | Select-Object -Last 1
+          Start-Process "$sdk\emulator\emulator.exe" -ArgumentList '-avd','t','-no-window','-no-audio','-no-boot-anim','-gpu','swiftshader_indirect','-no-snapshot','-memory','4096' -RedirectStandardOutput emu.log -RedirectStandardError emu.err
+          $v = (Get-Content live/version.txt).Trim(); $base = "https://github.com/munvard/munu-releases/releases/download/$((Get-Content live/tag.txt).Trim())"
+          $f = "Munu-$v-windows-x64-setup.exe"; $ProgressPreference = 'SilentlyContinue'
+          Invoke-WebRequest "$base/$f" -OutFile $f; Invoke-WebRequest "$base/munu-phone-test.apk" -OutFile phone.apk
+          Start-Process ".\$f" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
+          python -X utf8 phone/phone.py "$env:LOCALAPPDATA\Programs\Munu\Munu.exe" phone.apk ('${{ matrix.job }}' -replace '-\d+$','')
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'phone-${{ matrix.job }}', path: live-out }
