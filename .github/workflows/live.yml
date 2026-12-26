@@ -12,10 +12,13 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2025]
-        sound: ['0', '1']
+        sound: ['1']
+        scene: [over, sites, change, friend]
+        include:
+          - { os: windows-2025, sound: '0', scene: typed }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
-    env: { LIVE_SOUND: '${{ matrix.sound }}' }
+    env: { LIVE_SOUND: '${{ matrix.sound }}', LIVE_SCENE: '${{ matrix.scene }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,4 +39,4 @@ jobs:
           python -X utf8 live/live.py "$env:LOCALAPPDATA\Programs\Munu\Munu.exe"
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'live-${{ matrix.os }}-sound${{ matrix.sound }}', path: live-out }
+        with: { name: 'live-${{ matrix.os }}-${{ matrix.scene }}', path: live-out }

@@ -348,25 +348,32 @@ $s.SetOutputToWaveFile('{speak_file.resolve()}'); $s.SpeakSsml('<speak version="
     return seen, length
 
 
-def while_talking():
-    """What starts before the sentence ends, what a "no" takes back, and a change in the middle of the work."""
+def sites():
+    """What starts before the sentence ends, and what a "no" takes back."""
+    before = sum("youtube" in t.lower() for t in browser_tabs())  # the recipe of the first act may be a YouTube page
     seen, length = talk("early", 'Moonoo, can you go to YouTube, and search for relaxing piano music?')
     first = next((s for s, title in seen if "youtube" in title.lower()), None)
     ok(first is not None and first < length + 0.3, f"YouTube is up {first} s after the first word; the sentence takes {length:.1f} s")
     tabs = browser_tabs()
     ok(any("piano" in t.lower() for t in tabs), f"the search came: {tabs}")
-    ok(sum("youtube" in t.lower() for t in tabs) == 1, "in the same tab, no second one")
+    ok(sum("youtube" in t.lower() for t in tabs) <= before + 1, f"in the same tab, no second one ({before} before)")
     time.sleep(6)
     seen, length = talk("no", 'Moonoo, go to Wikipedia, <break time="900ms"/> no, <break time="200ms"/> go to GitHub.')
     tabs = browser_tabs()
     ok(any("github" in t.lower() for t in tabs), f"GitHub is up: {tabs}")
     ok(not any("wikipedia" in t.lower() for t in tabs), "Wikipedia is closed again")
-    time.sleep(6)
+
+
+def change():
+    """A change in the middle of the work, without the name."""
     talk("list", "Moonoo, open Notepad and write a list of twenty animals.", secs=5)
     talk("change", "No, not animals. Write twenty fruits.", secs=40)
     text = " ".join(notepad())
     ok("banana" in text.lower() or "apple" in text.lower(), f"the change in the middle was heard without the name: {text[:300]!r}")
-    time.sleep(12)
+
+
+def friend():
+    """Words to somebody else in the room do not stop the work; then one more early website."""
     talk("colours", "Moonoo, write a list of ten colours in Notepad.", secs=4)
     talk("friend", "No, he is not coming today. I asked him yesterday at school.", secs=40)
     text = " ".join(notepad()).lower()
@@ -376,6 +383,16 @@ def while_talking():
     seen, length = talk("early2", "Moonoo, open Netflix and look for a funny film.")
     first = next((s for s, title in seen if "netflix" in title.lower()), None)
     ok(first is not None and first < length + 0.3, f"Netflix is up {first} s after the first word; the sentence takes {length:.1f} s")
+
+
+def over():
+    said = spoken("france", "Moonoo, what is the capital of France?")
+    ok("Paris" in said or "París" in said, "it knows the capital: " + said[:200])
+    talk_over()
+
+
+# A guest has 3 free answers, so every scene gets a machine (and a guest) of its own.
+SCENES = {"over": over, "sites": sites, "change": change, "friend": friend}
 
 
 def notepad():
@@ -420,10 +437,7 @@ def main():
         look(f"page-{step}")
     first_act()
     if SOUND:
-        said = spoken("france", "Moonoo, what is the capital of France?")
-        ok("Paris" in said or "París" in said, "it knows the capital: " + said[:200])
-        while_talking()
-        talk_over()
+        SCENES[os.environ.get("LIVE_SCENE", "over")]()
     else:
         typed("What is 18.5 percent of 2,460?", "455", "calculator-free")
         typed("Show me on the screen where I change the font in Notepad", None, "teach", secs=1, app="notepad.exe")
