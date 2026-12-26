@@ -370,7 +370,10 @@ def change():
     talk("list", "Moonoo, open Notepad and write a list of twenty animals.", secs=5)
     talk("change", "No, not animals. Write twenty fruits.", secs=40)
     text = " ".join(notepad())
-    ok("banana" in text.lower() or "apple" in text.lower(), f"the change in the middle was heard without the name: {text[:300]!r}")
+    low = text.lower()
+    ok("banana" in low or "apple" in low, f"the change in the middle was heard without the name: {text[:300]!r}")
+    left = [a for a in ("lion", "elephant", "giraffe", "zebra", "tiger", "panda") if a in low]
+    ok(len(left) < 3, f"the fruits took the place of the animals, still there: {left}")
 
 
 def friend():
