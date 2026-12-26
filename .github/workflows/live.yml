@@ -1,0 +1,31 @@
+name: live
+on:
+  push:
+    branches: [clean-machine]
+    paths: ['live/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q uiautomation pillow
+      - shell: pwsh
+        run: |
+          $v = (Get-Content version.txt).Trim(); $f = "Munu-$v-windows-x64-setup.exe"
+          Invoke-WebRequest "https://github.com/munvard/munu-releases/releases/download/v$v/$f" -OutFile $f
+          Start-Process ".\$f" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
+          Get-Process WindowsTerminal,conhost -ErrorAction SilentlyContinue | Out-Null
+          python -X utf8 live/live.py "$env:LOCALAPPDATA\Programs\Munu\Munu.exe"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'live-${{ matrix.os }}', path: live-out }
