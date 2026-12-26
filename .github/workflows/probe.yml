@@ -1,0 +1,13 @@
+name: probe
+on: {push: {branches: [clean-machine], paths: ['probe/**']}}
+jobs:
+  windows:
+    strategy: {fail-fast: false, matrix: {os: [windows-2025, windows-11-arm]}}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: python -m pip install -q PySide6-Essentials; python probe/rude.py | Tee-Object probe-out.txt
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: {name: "probe-${{ matrix.os }}", path: probe-out.txt}
