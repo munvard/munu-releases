@@ -162,6 +162,12 @@ def boxes():
     return [n for n in nodes() if attr(n, "class").endswith("EditText")]
 
 
+def edit_box():
+    """Where the first text box stands: left, top, right, bottom."""
+    b = boxes()
+    return list(map(int, re.findall(r"\d+", attr(b[0], "bounds")))) if b else None
+
+
 def type_code(six, address):
     """No camera and no account: the code and the address the computer shows."""
     ptap("Type the code instead", must=False, secs=20)

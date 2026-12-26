@@ -305,6 +305,82 @@ def spoken(name, text, secs=25):
     return " | ".join(w for w in words() if w not in had)
 
 
+def browser_tabs():
+    """The open tabs of every browser window, by title."""
+    out = []
+    for w in ui.GetRootControl().GetChildren():
+        if w.ClassName == "Chrome_WidgetWin_1" and ("Edge" in w.Name or "Chrome" in w.Name):
+            for c, _ in ui.WalkControl(w, includeTop=False, maxDepth=12):
+                try:
+                    if c.ControlTypeName == "TabItemControl":
+                        out.append(c.Name)
+                except Exception:
+                    pass
+    return out
+
+
+def talk(name, text, secs=20):
+    """Say it while every change of the window in front is written down with its time after the first word.
+    Returns [(seconds, title)] and how long the sentence was."""
+    import ctypes
+
+    speak_file = OUT / f"said-{name}.wav"
+    code = f"""Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer
+$s.SetOutputToWaveFile('{speak_file.resolve()}'); $s.SpeakSsml('<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US">{text}</speak>'); $s.Dispose()"""
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", code], capture_output=True, text=True)
+    if not speak_file.exists():
+        ok(False, "a voice for the test: " + r.stderr[:200])
+        return [], 0
+    with wave.open(str(speak_file)) as w:
+        length = w.getnframes() / w.getframerate()
+    u, buf, seen, last = ctypes.windll.user32, ctypes.create_unicode_buffer(300), [], None
+    winsound.PlaySound(str(speak_file), winsound.SND_FILENAME | winsound.SND_ASYNC)
+    t = time.time()
+    while time.time() - t < length + secs:
+        u.GetWindowTextW(u.GetForegroundWindow(), buf, 300)
+        if buf.value != last:
+            last = buf.value
+            seen.append((round(time.time() - t, 2), last))
+        time.sleep(0.03)
+    say(f"SPOKE {text} ({length:.1f} s)")
+    say(f"FRONT {seen}")
+    look(name)
+    return seen, length
+
+
+def while_talking():
+    """What starts before the sentence ends, what a "no" takes back, and a change in the middle of the work."""
+    seen, length = talk("early", 'Moonoo, can you go to YouTube, and search for relaxing piano music?')
+    first = next((s for s, title in seen if "youtube" in title.lower()), None)
+    ok(first is not None and first < length + 0.3, f"YouTube is up {first} s after the first word; the sentence takes {length:.1f} s")
+    tabs = browser_tabs()
+    ok(any("piano" in t.lower() for t in tabs), f"the search came: {tabs}")
+    ok(sum("youtube" in t.lower() for t in tabs) == 1, "in the same tab, no second one")
+    time.sleep(6)
+    seen, length = talk("no", 'Moonoo, go to Wikipedia, <break time="900ms"/> no, <break time="200ms"/> go to GitHub.')
+    tabs = browser_tabs()
+    ok(any("github" in t.lower() for t in tabs), f"GitHub is up: {tabs}")
+    ok(not any("wikipedia" in t.lower() for t in tabs), "Wikipedia is closed again")
+    time.sleep(6)
+    talk("list", "Moonoo, open Notepad and write a list of twenty animals.", secs=5)
+    talk("change", "No, not animals. Write twenty fruits.", secs=40)
+    text = " ".join(notepad())
+    ok("banana" in text.lower() or "apple" in text.lower(), f"the change in the middle was heard without the name: {text[:300]!r}")
+
+
+def notepad():
+    out = []
+    for w in ui.GetRootControl().GetChildren():
+        if w.ClassName == "Notepad":
+            for c, _ in ui.WalkControl(w, includeTop=False, maxDepth=8):
+                if c.ControlTypeName in ("DocumentControl", "EditControl"):
+                    try:
+                        out.append(c.GetTextPattern().DocumentRange.GetText(2000))
+                    except Exception:
+                        pass
+    return out
+
+
 def main():
     stop = record() if SOUND else lambda: None
     room = cafe() if NOISE else None  # noqa: F841 (kept alive)
@@ -336,6 +412,7 @@ def main():
     if SOUND:
         said = spoken("france", "Moonoo, what is the capital of France?")
         ok("Paris" in said or "París" in said, "it knows the capital: " + said[:200])
+        while_talking()
         talk_over()
     else:
         typed("What is 18.5 percent of 2,460?", "455", "calculator-free")

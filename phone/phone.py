@@ -25,6 +25,7 @@ JOBS = {
     "photo": "Make a smaller JPG of harbour.png in my MunuProof folder and send it to me",
     "missing": "Send me invoice-2031.pdf from my MunuProof folder",
     "finger": "",
+    "keys": "",
 }
 
 
@@ -190,9 +191,9 @@ def job():
     ok(good, f"JOB {JOB}: {why}, {still - t:.0f} s")
 
 
-def finger():
-    name = os.environ["COMPUTERNAME"]
-    for _ in range(12):  # the computer's owner lets the phone click: Munu, Devices, Mouse and keyboard
+def mouse_on():
+    """The computer's owner lets the phone click and work here: Munu, Devices, Mouse and keyboard."""
+    for _ in range(12):
         box = find("Mouse and keyboard", 1, ("CheckBox", "Button"))
         page = box and box.GetTopLevelControl().BoundingRectangle
         if box and page.top + 120 < box.BoundingRectangle.ycenter() < page.bottom - 60:
@@ -202,6 +203,11 @@ def finger():
         box.Click(simulateMove=True, waitTime=1)
         toggle = box.GetPattern(ui.PatternId.TogglePattern)
         say(f"the switch is now {toggle.ToggleState if toggle else 'unknown'}")
+
+
+def finger():
+    name = os.environ["COMPUTERNAME"]
+    mouse_on()
     look("allowed")
     link("computers")
     ptap(name)
@@ -217,12 +223,49 @@ def finger():
     ok(a != b, f"JOB finger: the pointer moved from {a} to {b}")
 
 
+def keys():
+    """The keyboard comes up 25 times on this slow phone: the message box must stand above it each time."""
+    name = os.environ["COMPUTERNAME"]
+    link("computers")
+    ptap(name)
+    ptap(f"Ask {name} anything")
+    hidden = 0
+    for i in range(25):
+        b = ph.edit_box()
+        if not b:
+            say(f"keys {i}: no message box")
+            sh("input keyevent 4")
+            time.sleep(2)
+            continue
+        if i % 5 == 4:  # away and back: the second hole of the same page
+            sh("input keyevent 3")
+            time.sleep(1.5)
+            sh("am start -n com.munetic.munu/.MainActivity")
+            time.sleep(1)
+        sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+        time.sleep(5)
+        up = "mInputShown=true" in sh("dumpsys input_method")
+        c = ph.edit_box()
+        if up and c and c[3] > 1700:
+            hidden += 1
+            say(f"keys {i}: HIDDEN under the keyboard {c}")
+            pshot(f"hidden-{i}")
+        elif i < 3:
+            say(f"keys {i}: keyboard {up}, box {c}")
+        if up:
+            sh("input keyevent 4")
+            time.sleep(1.5)
+    ok(hidden == 0, f"JOB keys: hidden {hidden} of 25")
+
+
 def main():
     subprocess.run([sys.executable, str(Path(__file__).with_name("proof.py")), "make", str(PROOF)], check=True)
     computer_up()
     phone_up(APK)
     if pair():
-        finger() if JOB == "finger" else job()
+        if JOB in ("calc", "tests", "make"):
+            mouse_on()
+        {"finger": finger, "keys": keys}.get(JOB, job)()
     for p in HOME.rglob("*.jsonl"):
         (OUT / p.name).write_bytes(p.read_bytes())
     for p in HOME.rglob("*.log"):
