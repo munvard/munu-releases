@@ -366,6 +366,16 @@ def while_talking():
     talk("change", "No, not animals. Write twenty fruits.", secs=40)
     text = " ".join(notepad())
     ok("banana" in text.lower() or "apple" in text.lower(), f"the change in the middle was heard without the name: {text[:300]!r}")
+    time.sleep(12)
+    talk("colours", "Moonoo, write a list of ten colours in Notepad.", secs=4)
+    talk("friend", "No, he is not coming today. I asked him yesterday at school.", secs=40)
+    text = " ".join(notepad()).lower()
+    n = sum(c in text for c in ("red", "blue", "green", "yellow", "orange", "purple", "pink", "brown", "black", "white", "gr"))
+    ok(n >= 7, f"a friend's words in the room did not stop the work: {n} colours")
+    time.sleep(12)
+    seen, length = talk("early2", "Moonoo, open Netflix and look for a funny film.")
+    first = next((s for s, title in seen if "netflix" in title.lower()), None)
+    ok(first is not None and first < length + 0.3, f"Netflix is up {first} s after the first word; the sentence takes {length:.1f} s")
 
 
 def notepad():
