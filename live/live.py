@@ -5,6 +5,7 @@ LIVE_SOUND=1 (or noise: a cafe under it all): a virtual cable is the speaker and
 and all of it is recorded in sound.wav. Without it the computer has no microphone and no speaker at all.
 Writes live-out/steps.txt. usage: python live.py <Munu.exe>
 """
+import ctypes
 import os, subprocess, sys, threading, time, wave, winsound
 from pathlib import Path
 
@@ -396,16 +397,34 @@ def over():
 SCENES = {"over": over, "sites": sites, "change": change, "friend": friend}
 
 
+def edit_text(handle):
+    """The text of an old edit box, asked with WM_GETTEXT."""
+    if not handle:
+        return ""
+    buf = ctypes.create_unicode_buffer(2000)
+    send = ctypes.WinDLL("user32").SendMessageW
+    send.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_wchar_p]
+    send(handle, 0x000D, 2000, buf)
+    return buf.value
+
+
 def notepad():
     out = []
     for w in ui.GetRootControl().GetChildren():
         if w.ClassName == "Notepad":
             for c, _ in ui.WalkControl(w, includeTop=False, maxDepth=8):
                 if c.ControlTypeName in ("DocumentControl", "EditControl"):
-                    try:
-                        out.append(c.GetTextPattern().DocumentRange.GetText(2000))
-                    except Exception:
-                        pass
+                    text = ""
+                    for read in (
+                        lambda: c.GetTextPattern().DocumentRange.GetText(2000),
+                        lambda: c.GetValuePattern().Value,
+                        lambda: edit_text(c.NativeWindowHandle),  # the classic Notepad of a server
+                    ):
+                        try:
+                            text = text or read() or ""
+                        except Exception:
+                            pass
+                    out.append(text)
     return out
 
 
