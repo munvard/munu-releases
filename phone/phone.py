@@ -141,6 +141,12 @@ def job():
     plook("ask")
     before = pwords()
     ptype(JOBS[JOB])
+    for _ in range(40):  # this phone is slow: the last letters come late, and Send would cut the words
+        if any(JOBS[JOB] in attr(n, "text") for n in nodes()):
+            break
+        time.sleep(1)
+    else:
+        ok(False, "the whole sentence is typed")
     pshot("typed")
     ptap("Send")
     t, last, still = time.time(), [], time.time()

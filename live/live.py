@@ -335,7 +335,7 @@ def main():
         talk_over()
     else:
         typed("What is 18.5 percent of 2,460?", "455", "calculator-free")
-        typed("Show me how to make the text bigger in Notepad", None, "teach", secs=1, app="notepad.exe")
+        typed("Show me on the screen where I change the font in Notepad", None, "teach", secs=1, app="notepad.exe")
         lesson("teach")
     stop()
     for p in HOME.rglob("*.jsonl"):
