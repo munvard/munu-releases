@@ -104,6 +104,7 @@ def phone_up(APK):
     time.sleep(15)
     out = adb("install", "-r", "-g", APK)
     ok("Success" in out, "Munu for Android installs: " + out.strip()[-120:])
+    sh(f"pm revoke {PKG} android.permission.CAMERA")  # no camera here: the code is typed
     for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         sh(f"settings put global {k} 0")
     sh(f"am start -n {PKG}/.MainActivity")
@@ -111,6 +112,7 @@ def phone_up(APK):
     plook("first")
     for label in ("I already use Munu on my computer", "Scan the code on my computer", "I agree"):
         ptap(label, secs=90)
+    ptap("Don’t allow", "Don't allow", secs=8, must=False)  # the camera question
     ptap("Connect my computer", "Type the code instead", secs=60, must=False)
     plook("ready-to-pair")
 

@@ -30,7 +30,7 @@ jobs:
           $sdk = $env:ANDROID_HOME; $img = 'system-images;android-35;google_apis;x86_64'
           (1..20 | % { 'y' }) | & "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" 'emulator' 'platform-tools' $img | Select-Object -Last 1
           'no' | & "$sdk\cmdline-tools\latest\bin\avdmanager.bat" create avd -n t -k $img -d pixel_6 | Select-Object -Last 1
-          Start-Process "$sdk\emulator\emulator.exe" -ArgumentList '-avd','t','-no-window','-no-audio','-no-boot-anim','-gpu','swiftshader_indirect','-no-snapshot','-memory','4096' -RedirectStandardOutput emu.log -RedirectStandardError emu.err
+          Start-Process "$sdk\emulator\emulator.exe" -ArgumentList '-avd','t','-no-window','-no-audio','-no-boot-anim','-gpu','swiftshader_indirect','-no-snapshot','-memory','4096','-camera-back','none','-camera-front','none' -RedirectStandardOutput emu.log -RedirectStandardError emu.err
           $v = (Get-Content live/version.txt).Trim(); $base = "https://github.com/munvard/munu-releases/releases/download/$((Get-Content live/tag.txt).Trim())"
           $f = "Munu-$v-windows-x64-setup.exe"; $ProgressPreference = 'SilentlyContinue'
           Invoke-WebRequest "$base/$f" -OutFile $f; Invoke-WebRequest "$base/munu-phone-test.apk" -OutFile phone.apk

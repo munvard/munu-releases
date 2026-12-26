@@ -185,6 +185,7 @@ def farther(level):
 
 def talk_over():
     """A long answer, and "stop" in the middle of it: Munu must fall silent. The second and third time by name."""
+    farther(0.4)
     quiet = loud()
     speak("story", "Moonoo, tell me a long story about the sea.")
     t = time.time()
@@ -192,8 +193,7 @@ def talk_over():
         time.sleep(0.3)
     if not ok(loud() >= quiet + 0.01, f"it speaks {time.time() - t:.1f} s after the question"):
         return look("no-story")
-    farther(0.4)
-    time.sleep(4)
+    time.sleep(6)
     say(f"LOUD before the stop {loud():.3f}, the room {quiet:.3f}")
     for i, (name, text) in enumerate((("stop", "Stop."), ("stop", "Stop."), ("named-stop", "Moonoo, stop."))):
         speak(name, text)
@@ -247,11 +247,13 @@ def first_act():
 def typed(question, expect, name, secs=45, app=None):
     """Ctrl+Alt+Space from any app, the question, Enter, and the answer on the screen."""
     if app:
-        subprocess.Popen([app])
+        subprocess.run(["runas", "/trustlevel:0x20000", app])  # a normal person's Notepad, as Munu is
         time.sleep(4)
     ui.SendKeys("{Ctrl}{Alt}{Space}", waitTime=1.0)
     box = find("Ask Munu anything", 5, ("Edit",))
     look(name + "-box")
+    front = ui.GetForegroundControl()
+    ok(front.ProcessId in munu_pids(), f"the box has the keyboard (in front: {front.Name[:60]})")
     if not ok(bool(box), "the typing box opens with Ctrl+Alt+Space"):
         return
     had = set(words())
