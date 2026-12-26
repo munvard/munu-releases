@@ -111,6 +111,29 @@ def link(route):
     time.sleep(4)
 
 
+def online():
+    """The phone's network reaches the internet (Android checked it itself). Off and on again helps one that does not."""
+    for turn in range(4):
+        for _ in range(15):
+            if "IS_VALIDATED" in sh("dumpsys connectivity | grep -E 'NetworkAgentInfo.*CONNECTED'"):
+                return ok(True, f"the phone is online (try {turn + 1})")
+            time.sleep(2)
+        sh("svc wifi disable; svc data disable; sleep 3; svc wifi enable; svc data enable")
+    return ok(False, "the phone is online")
+
+
+def in_front():
+    """Munu is the app on the screen; brought back when something else is (said in the log: why it left matters)."""
+    top = sh("dumpsys activity activities | grep -m1 topResumedActivity").strip()
+    if PKG in top:
+        return
+    say(f"PHONE Munu is not in front: {top[:160]}")
+    say("PHONE last crash: " + sh("logcat -b crash -d -t 40")[-1500:])
+    pshot("not-in-front")
+    sh(f"am start -n {PKG}/.MainActivity")
+    time.sleep(6)
+
+
 def phone_up(APK):
     """The phone is started by the workflow; wait for it, install Munu, open it and pass the first pages."""
     t = time.time()
@@ -124,6 +147,7 @@ def phone_up(APK):
     for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         sh(f"settings put global {k} 0")
     sh("settings put global hide_error_dialogs 1")  # "Messages isn't responding" lay over the app on a slow machine
+    online()
     sh(f"am start -n {PKG}/.MainActivity")
     time.sleep(12)
     plook("first")
@@ -150,10 +174,12 @@ def type_code(six, address):
             time.sleep(1.5)
         if ok(len(b) > i, f"field {i + 1} is there"):
             x = list(map(int, re.findall(r"\d+", attr(b[i], "bounds"))))
-            for _ in range(3):  # a slow phone can lose the first keys
+            for again in range(3):  # a slow phone can lose the first keys
+                in_front()
                 sh(f"input tap {(x[0] + x[2]) // 2} {(x[1] + x[3]) // 2}")
                 time.sleep(1.5)
-                sh("input keyevent KEYCODE_MOVE_END " + "KEYCODE_DEL " * 24)
+                if again:
+                    sh("input keyevent KEYCODE_MOVE_END " + "KEYCODE_DEL " * 24)
                 ptype(text)
                 time.sleep(1.5)
                 now = boxes()

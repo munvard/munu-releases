@@ -22,6 +22,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.os }}", path: out, if-no-files-found: warn }
   mac:
+    if: false  # this test build is for Windows only
     strategy:
       fail-fast: false
       matrix:

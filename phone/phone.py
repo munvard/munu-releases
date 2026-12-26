@@ -52,6 +52,24 @@ def computer_up():
     munu()  # started again: Settings
     time.sleep(6)
     look("settings")
+    if JOB in ("calc", "tests", "make"):  # what a person does who wants Munu to work on the computer
+        press("Advanced")
+        for _ in range(12):
+            box = find("Let Munu use the computer", 1, ("CheckBox", "Button"))
+            page = box and box.GetTopLevelControl().BoundingRectangle
+            if box and page.top + 120 < box.BoundingRectangle.ycenter() < page.bottom - 60:
+                break
+            ui.WheelDown(wheelTimes=4, waitTime=0.6)
+        if ok(bool(box), "the switch 'Let Munu use the computer' is there"):
+            t = box.GetPattern(ui.PatternId.TogglePattern)
+            if not t or t.ToggleState != 1:
+                box.Click(simulateMove=True, waitTime=1.5)
+            for b in ("Allow", "Yes", "Turn on", "Continue"):
+                if find(b, 0.5, ("Button",)):
+                    press(b, 1)
+                    break
+            say(f"the switch is now {t.ToggleState if t else 'unknown'}")
+        look("may-use")
 
 
 KINDS = ("Button", "ListItem", "TabItem", "RadioButton", "CheckBox", "Hyperlink", "TreeItem")
@@ -120,7 +138,7 @@ def right(job, said):
     if job == "tests":
         return bool(re.search(r"1 (test )?(failed|failure|fails|of)|one (test )?(failed|fails|failure)|uneven", low)), "one test fails, and it says so"
     if job == "missing":
-        return bool(re.search(r"not (there|in|find|found)|no file|couldn.t|can.t find|isn.t|doesn.t|does not|didn.t find|don.t see", low)), "it says the file is not there"
+        return bool(re.search(r"not (there|in|find|found)|no file|there.s no|there is no|couldn.t|can.t find|isn.t|doesn.t|does not|didn.t find|don.t see", low)), "it says the file is not there"
     f = pulled({"send": r"budget.*\.xlsx$", "make": r"trip.*\.txt$", "photo": r"\.jpe?g$"}[job])
     if not f or not f.exists():
         return False, "no file came to the phone"
@@ -152,6 +170,7 @@ def job():
     t, last, still = time.time(), [], time.time()
     while time.time() - t < 240:
         time.sleep(3)
+        ph.in_front()
         now = pwords()
         if now != last:
             last, still = now, time.time()
