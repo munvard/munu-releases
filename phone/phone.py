@@ -54,6 +54,7 @@ def computer_up():
     look("settings")
     if JOB in ("calc", "tests", "make"):  # what a person does who wants Munu to work on the computer
         press("Advanced")
+        press("Permissions")
         for _ in range(12):
             box = find("Let Munu use the computer", 1, ("CheckBox", "Button"))
             page = box and box.GetTopLevelControl().BoundingRectangle

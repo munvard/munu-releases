@@ -27,12 +27,12 @@ def nodes():
         if "<node" in x:
             break
         time.sleep(1)
-    return [html.unescape(m[0]) for m in re.finditer(r"<node [^>]*?>", x)]
+    return re.findall(r"<node [^>]*?>", x)
 
 
 def attr(n, k):
-    m = re.search(rf' {k}="([^"]*)"', n)
-    return m[1] if m else ""
+    m = re.search(rf""" {k}=(?:"([^"]*)"|'([^']*)')""", n)  # words with a " in them stand between single quotes
+    return html.unescape(m[1] or m[2] or "") if m else ""
 
 
 def pwords():
