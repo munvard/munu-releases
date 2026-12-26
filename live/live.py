@@ -170,8 +170,21 @@ def loud():
     return float(np.sqrt(np.mean((np.frombuffer(raw[: len(raw) // 2 * 2], np.int16) / 32768.0) ** 2)))
 
 
+def farther(level):
+    """Munu's own volume in the Windows mixer. The cable gives its voice back as loud as the person's; in a room
+    the person sits closer to the microphone than the speaker does."""
+    from pycaw.pycaw import AudioUtilities
+
+    n = 0
+    for s in AudioUtilities.GetAllSessions():
+        if s.Process and s.Process.name().lower() == "munu.exe":
+            s.SimpleAudioVolume.SetMasterVolume(level, None)
+            n += 1
+    say(f"MIXER {n} sessions of Munu at {level}")
+
+
 def talk_over():
-    """A long answer, and "stop" in the middle of it: Munu must fall silent."""
+    """A long answer, and "stop" in the middle of it: Munu must fall silent. The second and third time by name."""
     quiet = loud()
     speak("story", "Moonoo, tell me a long story about the sea.")
     t = time.time()
@@ -179,11 +192,18 @@ def talk_over():
         time.sleep(0.3)
     if not ok(loud() >= quiet + 0.01, f"it speaks {time.time() - t:.1f} s after the question"):
         return look("no-story")
+    farther(0.4)
     time.sleep(4)
     say(f"LOUD before the stop {loud():.3f}, the room {quiet:.3f}")
-    speak("stop", "Stop.")
-    time.sleep(3.5)
-    ok(loud() < quiet + 0.01, f"silent after Stop: {loud():.3f}")
+    for i, (name, text) in enumerate((("stop", "Stop."), ("stop", "Stop."), ("named-stop", "Moonoo, stop."))):
+        speak(name, text)
+        time.sleep(3.5)
+        now = loud()
+        say(f"after {text} number {i + 1}: {now:.3f}")
+        if now < quiet + 0.01:
+            break
+    ok(now < quiet + 0.01 and i == 0, f"silent after the first Stop (said {i + 1} times)")
+    ok(now < quiet + 0.01, "silent in the end")
     look("stopped")
 
 
@@ -279,7 +299,10 @@ def main():
     env = {**os.environ, "MUNU_HOME": str(HOME)}
     stop = record() if SOUND else lambda: None
     room = cafe() if NOISE else None  # noqa: F841 (kept alive)
-    subprocess.Popen([EXE], env=env, cwd=str(HOME))
+    if SOUND:
+        subprocess.Popen([EXE], env=env, cwd=str(HOME))
+    else:  # these machines run everything as administrator, and then Munu keeps its hands off: a normal person's rights
+        subprocess.run(["runas", "/trustlevel:0x20000", EXE], env=env, cwd=str(HOME))
     hit, s = wait_words("Try now", secs=60)
     ok(bool(hit), f"the first card is up after {s:.1f} s")
     look("first")
