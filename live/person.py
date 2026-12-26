@@ -36,7 +36,26 @@ def token():
     must(adv.ConvertStringSidToSidW("S-1-16-8192", ctypes.byref(sid)), "sid")  # medium, like every normal program
     label = Label(sid, 0x20)
     must(adv.SetTokenInformation(less, INTEGRITY, ctypes.byref(label), ctypes.sizeof(label) + 12), "integrity")
+    own(less)
     return less
+
+
+def own(less):
+    """What a filtered administrator token still needs: the person, not the administrators, owns what it makes and may
+    open it. Without this a program cannot start another one (access denied to its own child)."""
+    size, who = w.DWORD(), ctypes.c_void_p()
+    adv.GetTokenInformation(less, 1, None, 0, ctypes.byref(size))  # TokenUser
+    buf = ctypes.create_string_buffer(size.value)
+    must(adv.GetTokenInformation(less, 1, buf, size, ctypes.byref(size)), "user")
+    sid = ctypes.cast(buf, ctypes.POINTER(ctypes.c_void_p))[0]
+    text = w.LPWSTR()
+    must(adv.ConvertSidToStringSidW(ctypes.c_void_p(sid), ctypes.byref(text)), "sid text")
+    must(adv.SetTokenInformation(less, 4, ctypes.byref(ctypes.c_void_p(sid)), 8), "owner")
+    sd, has, dacl, default = ctypes.c_void_p(), w.BOOL(), ctypes.c_void_p(), w.BOOL()
+    rule = f"D:(A;;GA;;;{text.value})(A;;GA;;;SY)(A;;GA;;;BA)"
+    must(adv.ConvertStringSecurityDescriptorToSecurityDescriptorW(rule, 1, ctypes.byref(sd), None), "rule")
+    must(adv.GetSecurityDescriptorDacl(sd, ctypes.byref(has), ctypes.byref(dacl), ctypes.byref(default)), "dacl")
+    must(adv.SetTokenInformation(less, 6, ctypes.byref(dacl), 8), "default dacl")
 
 
 def elevated(tok):

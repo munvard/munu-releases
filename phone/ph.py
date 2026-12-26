@@ -90,6 +90,22 @@ def ptype(text):
     time.sleep(1)
 
 
+def psentence(text, step=12):
+    """A long text in small pieces: this phone is slow, and it drops the keys of one that comes too fast."""
+    done = 0
+    while done < len(text):
+        ptype(text[done : done + step])
+        for _ in range(20):
+            shown = max((os.path.commonprefix([attr(n, "text"), text]) for n in nodes()), key=len, default="")
+            if len(shown.rstrip()) >= len(text[: done + step].rstrip()):
+                break
+            time.sleep(1)
+        if len(shown) <= max(done, 2):
+            return ok(False, f"the phone types on after {shown!r}")
+        done = len(shown)
+    return ok(True, "the whole sentence is typed")
+
+
 def link(route):
     sh(f"am start -a android.intent.action.VIEW -d 'munu://{route}' {PKG}")
     time.sleep(4)

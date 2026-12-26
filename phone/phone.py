@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "live"))
 from live import HOME, OUT, find, look, munu, ok, press, run, say, shot, tree, wait_words, words
 import ph
 import uiautomation as ui
-from ph import adb, attr, link, nodes, pfind, phone_up, plook, pshot, ptap, ptype, pwords, sh  # noqa: F401
+from ph import adb, attr, link, nodes, pfind, phone_up, plook, pshot, psentence, ptap, ptype, pwords, sh  # noqa: F401
 
 EXE, APK, JOB = sys.argv[1], sys.argv[2], sys.argv[3]
 ph.setup(ok, say, OUT)
@@ -140,13 +140,7 @@ def job():
     ptap(f"Ask {name} anything")
     plook("ask")
     before = pwords()
-    ptype(JOBS[JOB])
-    for _ in range(40):  # this phone is slow: the last letters come late, and Send would cut the words
-        if any(JOBS[JOB] in attr(n, "text") for n in nodes()):
-            break
-        time.sleep(1)
-    else:
-        ok(False, "the whole sentence is typed")
+    psentence(JOBS[JOB])
     pshot("typed")
     ptap("Send")
     t, last, still = time.time(), [], time.time()
@@ -172,6 +166,14 @@ def job():
 
 def finger():
     name = os.environ["COMPUTERNAME"]
+    for _ in range(12):  # the computer's owner lets the phone click: Munu, Devices, Mouse and keyboard
+        box = find("Mouse and keyboard", 1, ("CheckBox", "Button"))
+        if box:
+            break
+        ui.WheelDown(wheelTimes=4, waitTime=0.6)
+    if ok(bool(box), "the switch 'Mouse and keyboard' is there"):
+        box.Click(simulateMove=True, waitTime=1)
+    look("allowed")
     link("computers")
     ptap(name)
     ptap("Watch live", "Use it with your finger", secs=6)

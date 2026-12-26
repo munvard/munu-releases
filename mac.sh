@@ -4,7 +4,7 @@ say(){ if [ "$1" = 0 ]; then echo "PASS $2"; else echo "FAIL $2"; fail=$((fail+1
 shot(){ screencapture -x "out/$1.png" 2>>$R; }
 echo "macOS $(sw_vers -productVersion) $(uname -m) cores $(sysctl -n hw.ncpu)" | tee $R
 V=$(cat version.txt); F=Munu-$V-macos-arm64.dmg; APP=/Applications/Munu.app; BIN=$APP/Contents/MacOS/Munu
-curl -sfL -o $F https://github.com/munvard/munu-releases/releases/download/v$V/$F; say $? "download $F"
+curl -sfL -o $F https://github.com/munvard/munu-releases/releases/download/$([ -f tag.txt ] && cat tag.txt || echo v$V)/$F; say $? "download $F"
 # the mark a browser puts on a download, so that Gatekeeper judges it as it does for a person
 xattr -w com.apple.quarantine "0081;00000000;Safari;" $F
 hdiutil attach -nobrowse -mountpoint /tmp/munu $F >/dev/null; say $? "the disk image opens"; ls /tmp/munu | tee -a $R
