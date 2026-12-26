@@ -54,13 +54,19 @@ def computer_up():
     look("settings")
 
 
+KINDS = ("Button", "ListItem", "TabItem", "RadioButton", "CheckBox", "Hyperlink", "TreeItem")
+
+
 def code():
     """The six digits and the address the computer shows."""
-    for name in ("Devices", "Add a device", "Use a code instead"):
-        c = find(name, 8, ("Button", "ListItem", "TabItem", "RadioButton", "CheckBox", "Hyperlink", "TreeItem"))
-        if c:
-            c.Click(simulateMove=True, waitTime=0.5)
-            time.sleep(2)
+    for name, then in (("Devices", "Add a device"), ("Add a device", "Use a code instead"), ("Use a code instead", None)):
+        for _ in range(3):  # the press can meet a window that is still opening
+            c = find(name, 8, KINDS)
+            if c:
+                c.Click(simulateMove=True, waitTime=0.5)
+                time.sleep(2)
+            if c and (not then or find(then, 6, KINDS)):
+                break
         say(f"{name}: {'pressed' if c else 'not there'}")
     look("code")
     all_ = " | ".join(n for _, _, n in tree(20))
@@ -104,8 +110,8 @@ def right(job, said):
     """(good, why): checked on the file or in the words, never on "done"."""
     low = said.lower()
     if job == "folder":
-        need = ["budget", "museum-guide", "harbour", "project"]
-        return all(n in low for n in need), f"names {[n for n in need if n in low]}"
+        need = ["budget", "museum-guide", "harbour"]  # the question is "what files": the project folder is extra
+        return all(n in low for n in need), f"names {[n for n in [*need, 'project'] if n in low]}"
     if job == "calc":
         return "455.1" in said, "455.1 in the answer"
     if job == "pdf":
@@ -168,11 +174,14 @@ def finger():
     name = os.environ["COMPUTERNAME"]
     for _ in range(12):  # the computer's owner lets the phone click: Munu, Devices, Mouse and keyboard
         box = find("Mouse and keyboard", 1, ("CheckBox", "Button"))
-        if box:
-            break
+        page = box and box.GetTopLevelControl().BoundingRectangle
+        if box and page.top + 120 < box.BoundingRectangle.ycenter() < page.bottom - 60:
+            break  # really on the screen, not only in the list of names
         ui.WheelDown(wheelTimes=4, waitTime=0.6)
     if ok(bool(box), "the switch 'Mouse and keyboard' is there"):
         box.Click(simulateMove=True, waitTime=1)
+        toggle = box.GetPattern(ui.PatternId.TogglePattern)
+        say(f"the switch is now {toggle.ToggleState if toggle else 'unknown'}")
     look("allowed")
     link("computers")
     ptap(name)

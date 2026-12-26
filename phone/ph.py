@@ -123,6 +123,7 @@ def phone_up(APK):
     sh(f"pm revoke {PKG} android.permission.CAMERA")  # no camera here: the code is typed
     for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         sh(f"settings put global {k} 0")
+    sh("settings put global hide_error_dialogs 1")  # "Messages isn't responding" lay over the app on a slow machine
     sh(f"am start -n {PKG}/.MainActivity")
     time.sleep(12)
     plook("first")
@@ -142,11 +143,21 @@ def type_code(six, address):
     ptap("Type the code instead", must=False, secs=20)
     ptap("Type the computer's address instead")
     for i, text in enumerate((six, address)):
-        b = boxes()
+        for _ in range(20):
+            b = boxes()
+            if len(b) == 2:
+                break
+            time.sleep(1.5)
         if ok(len(b) > i, f"field {i + 1} is there"):
             x = list(map(int, re.findall(r"\d+", attr(b[i], "bounds"))))
-            sh(f"input tap {(x[0] + x[2]) // 2} {(x[1] + x[3]) // 2}")
-            time.sleep(1)
-            ptype(text)
+            for _ in range(3):  # a slow phone can lose the first keys
+                sh(f"input tap {(x[0] + x[2]) // 2} {(x[1] + x[3]) // 2}")
+                time.sleep(1.5)
+                sh("input keyevent KEYCODE_MOVE_END " + "KEYCODE_DEL " * 24)
+                ptype(text)
+                time.sleep(1.5)
+                now = boxes()
+                if len(now) > i and re.sub(r"\s", "", attr(now[i], "text")) == text:
+                    break
     plook("pair-typed")
     ptap("Pair")
