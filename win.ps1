@@ -13,7 +13,7 @@ function Get-Setup($v) {
   $f = "Munu-$v-windows-x64-setup.exe"
   Invoke-WebRequest "https://github.com/munvard/munu-releases/releases/download/v$v/$f" -OutFile $f
   $sig = Get-AuthenticodeSignature $f
-  "signature of ${v}: $($sig.Status)" | Tee-Object -Append out/result.txt
+  "signature of ${v}: $($sig.Status)" | Tee-Object -Append out/result.txt | Out-Host
   $f
 }
 function Install($f) {
