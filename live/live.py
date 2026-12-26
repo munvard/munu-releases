@@ -374,6 +374,9 @@ def change():
     ok("banana" in low or "apple" in low, f"the change in the middle was heard without the name: {text[:300]!r}")
     left = [a for a in ("lion", "elephant", "giraffe", "zebra", "tiger", "panda") if a in low]
     ok(len(left) < 3, f"the fruits took the place of the animals, still there: {left}")
+    # nobody said the name over the work, so a call heard there was its own voice
+    logs = " ".join(p.read_text("utf-8", "replace") for p in HOME.rglob("munu.jsonl"))
+    ok("voice.dispatch" in logs and "confirmed barge-in" not in logs, "its own voice did not stop the work")
 
 
 def friend():
