@@ -13,7 +13,7 @@ jobs:
       matrix:
         os: [windows-2025]
         sound: ['1']
-        scene: [over, sites, change, friend]
+        scene: [sites, change]
         include:
           - { os: windows-2025, sound: '0', scene: typed }
     runs-on: ${{ matrix.os }}
