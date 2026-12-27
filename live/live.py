@@ -205,7 +205,7 @@ def talk_over():
     """A long answer, and "stop" in the middle of it: Munu must fall silent. The second and third time by name."""
     farther(0.4)
     quiet = loud()
-    speak("story", "Moonoo, tell me a long story about the sea.")
+    speak("story", "Moonoo, tell me a long story about the sea, with at least twenty sentences, and start right away.")
     t = time.time()
     while time.time() - t < 30 and loud() < quiet + 0.01:
         time.sleep(0.3)
