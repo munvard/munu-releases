@@ -628,7 +628,8 @@ def article():
                     "brought them back.</p><p>The town will close the north bank until June.</p>", "utf-8")
     person.start([r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", page.resolve().as_uri()], HOME, dict(os.environ))
     time.sleep(10)
-    typed("Summarize this article", "otter", "article", secs=60)
+    # "June" stands behind the typing box: only a look behind Munu's own window finds it
+    typed("Summarize this article, and until when is the north bank closed?", "june", "article", secs=60)
     folder = Path.home() / "Downloads" / "Munu"
     typed("Record my screen for 10 seconds", None, "record10", secs=12)
     t = time.time()
