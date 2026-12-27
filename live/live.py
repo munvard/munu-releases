@@ -64,7 +64,7 @@ def munu():
         if not subprocess.run(["tasklist", "/fi", "imagename eq explorer.exe"], capture_output=True, text=True).stdout.count("explorer.exe"):
             person.start([r"C:\Windows\explorer.exe"], HOME, dict(os.environ))
         time.sleep(6)
-    pid, admin = person.start([EXE], HOME, {**os.environ, "MUNU_HOME": str(HOME)})
+    pid, admin = person.start([EXE], HOME, {**os.environ, "MUNU_HOME": str(HOME), "MUNU_SPEECH_TAP": str(HOME / "munu.tap")})
     say(f"Munu started, {'ADMINISTRATOR' if admin else 'normal rights'}")
 
 
@@ -262,12 +262,24 @@ def first_act():
                 break
 
 
+def chord():
+    """Ctrl+Alt+Space as a person's keyboard sends it: the left Alt (uiautomation's own Alt is the right one)."""
+    keys = (0xA2, 0xA4, 0x20)
+    for vk in keys:
+        ctypes.windll.user32.keybd_event(vk, 0, 0, 0)
+        time.sleep(0.03)
+    for vk in reversed(keys):
+        ctypes.windll.user32.keybd_event(vk, 0, 2, 0)
+        time.sleep(0.03)
+    time.sleep(1.0)
+
+
 def typed(question, expect, name, secs=45, app=None):
     """Ctrl+Alt+Space from any app, the question, Enter, and the answer on the screen."""
     if app:
         person.start([app], HOME, dict(os.environ))  # a normal person's Notepad, as Munu is
         time.sleep(4)
-    ui.SendKeys("{Ctrl}{Alt}{Space}", waitTime=1.0)
+    chord()
     box = find("Ask Munu anything", 5, ("Edit",))
     look(name + "-box")
     front = ui.GetForegroundControl()
@@ -671,7 +683,7 @@ def main():
         typed("Open the text size settings", None, "text-size", secs=8)
         ok(any("settings" in t[2].lower() for t in tops()), f"the settings page opened: {tops()}")
     stop()
-    for p in HOME.rglob("*.jsonl"):
+    for p in [*HOME.rglob("*.jsonl"), *HOME.glob("munu.tap")]:
         (OUT / p.name).write_bytes(p.read_bytes())
 
 
