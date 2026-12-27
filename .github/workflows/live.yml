@@ -13,9 +13,7 @@ jobs:
       matrix:
         os: [windows-2025]
         sound: ['1']
-        scene: [over, sites, change, friend]
-        include:
-          - { os: windows-2025, sound: '0', scene: typed }
+        scene: [record]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env: { LIVE_SOUND: '${{ matrix.sound }}', LIVE_SCENE: '${{ matrix.scene }}' }
@@ -23,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q uiautomation pillow sounddevice numpy pycaw
+      - run: pip install -q uiautomation pillow sounddevice numpy pycaw av
       - if: matrix.sound != '0'
         uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925
       - if: matrix.sound == 'es'

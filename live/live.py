@@ -400,7 +400,35 @@ def over():
 
 
 # A guest has 3 free answers, so every scene gets a machine (and a guest) of its own.
-SCENES = {"over": over, "sites": sites, "change": change, "friend": friend}
+def record():
+    """Munu films its own lesson: the video lands in Downloads, with a picture that moves and its voice in it."""
+    import av
+
+    typed("Record my screen while you explain what a right triangle is, in three short sentences", None, "record", secs=3)
+    folder, t, clip = Path.home() / "Downloads" / "Munu", time.time(), None
+    while time.time() - t < 240 and clip is None:
+        time.sleep(3)
+        shot(f"record-{int(time.time() - t)}")
+        clip = next(iter(folder.glob("*.mp4")), None)
+    if not ok(clip is not None, f"the video was saved after {time.time() - t:.0f} s: {clip}"):
+        return
+    time.sleep(5)
+    look("record-end")
+    (OUT / clip.name).write_bytes(clip.read_bytes())
+    with av.open(str(clip)) as f:
+        kinds = [x.type for x in f.streams]
+        pictures = [x.to_ndarray(format="gray") for x in f.decode(video=0)]
+    changed = sum(abs(a.astype(int) - b).mean() > 0.2 for a, b in zip(pictures, pictures[1:]))
+    ok(len(pictures) > 30 and changed > 3, f"{len(pictures)} pictures, {changed} changes, {pictures[0].shape}, {kinds}")
+    if "audio" in kinds:
+        with av.open(str(clip)) as f:
+            loud = max(abs(x.to_ndarray()).max() for x in f.decode(audio=0))
+        ok(loud > 0.02, f"Munu's voice is in the video, loudest {loud:.2f}")
+    else:
+        ok(False, "the video has no sound")
+
+
+SCENES = {"record": record, "over": over, "sites": sites, "change": change, "friend": friend}
 
 
 def edit_text(handle):
