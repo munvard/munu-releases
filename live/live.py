@@ -55,6 +55,15 @@ def shot(name):
 def munu():
     """Munu, started the way a person starts it. These machines run everything as administrator, and then Munu
     keeps its hands off the other apps: so it gets a normal person's rights."""
+    if os.environ.get("LIVE_SCENE") in ("switches", "windows"):
+        # the desktop runs as administrator here, never at a person's home: Explorer again, with normal rights
+        shell = "Set-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Winlogon' AutoRestartShell 0"
+        subprocess.run(["powershell", "-NoProfile", "-Command", shell])
+        subprocess.run(["taskkill", "/f", "/im", "explorer.exe"])
+        time.sleep(2)
+        if not subprocess.run(["tasklist", "/fi", "imagename eq explorer.exe"], capture_output=True, text=True).stdout.count("explorer.exe"):
+            person.start([r"C:\Windows\explorer.exe"], HOME, dict(os.environ))
+        time.sleep(6)
     pid, admin = person.start([EXE], HOME, {**os.environ, "MUNU_HOME": str(HOME)})
     say(f"Munu started, {'ADMINISTRATOR' if admin else 'normal rights'}")
 
@@ -469,6 +478,36 @@ def switches():
     ok(now == 1, f"night light: {now}")
 
 
+def controls():
+    """A window with a slider and a switch, as a program of a normal person: Munu reads and moves both."""
+    app = HOME / "reading.ps1"
+    app.write_text("""
+Add-Type -AssemblyName PresentationFramework
+[xml]$x = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" Title="Reading options" Width="520" Height="300">
+<StackPanel Margin="20"><TextBlock>Letters</TextBlock>
+<Slider Name="s" AutomationProperties.Name="Text size" Minimum="100" Maximum="225" Value="100"/>
+<CheckBox Name="c" Margin="0,20">Night mode</CheckBox></StackPanel></Window>
+'@
+$w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
+$w.ShowDialog() | Out-Null
+""", "utf-8")
+    person.start(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-STA", "-File", str(app)],
+                 HOME, dict(os.environ))
+    time.sleep(8)
+
+    def now():
+        w = ui.WindowControl(searchDepth=1, Name="Reading options")
+        return (w.SliderControl().GetRangeValuePattern().Value, w.CheckBoxControl().GetTogglePattern().ToggleState)
+
+    say(f"CONTROLS before: {now()}")
+    typed("Set the text size in the Reading options window to 150", None, "slide", secs=35)
+    ok(now()[0] == 150, f"slider and switch: {now()}")
+    typed("Turn on night mode there", None, "nightmode", secs=35)
+    ok(now()[1] == 1, f"slider and switch: {now()}")
+    typed("Is night mode on in that window, and where is the slider?", "150", "state", secs=35)
+
+
 def windows():
     """Two windows side by side, the recycle bin, hidden files: small jobs on the desktop."""
     import winreg
@@ -491,6 +530,24 @@ def windows():
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced") as k:
         ok(winreg.QueryValueEx(k, "Hidden")[0] == 1, "hidden files are shown")
     typed("Empty the recycle bin", None, "bin", secs=60)
+
+
+def files():
+    """Real files moved, zipped and made smaller."""
+    from PIL import Image
+
+    down, desk = Path.home() / "Downloads", Path.home() / "Desktop"
+    down.mkdir(exist_ok=True)
+    for n in ("invoice may", "invoice june"):
+        (down / f"{n}.pdf").write_bytes(b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF")
+    Image.effect_noise((3000, 2000), 80).convert("RGB").save(down / "holiday.jpg", quality=95)
+    typed("Make a folder on my desktop called Taxes and move all PDFs from Downloads into it", None, "taxes", secs=40)
+    ok(len(list((desk / "Taxes").glob("*.pdf"))) == 2, f"both PDFs are in Taxes: {list((desk / 'Taxes').glob('*'))}")
+    typed("Now zip that folder", None, "zip", secs=40)
+    ok(bool(list(desk.glob("*.zip"))), f"a zip: {[str(f) for f in Path.home().glob('*/*.zip')]}")
+    typed("Make holiday.jpg in Downloads smaller than 300 KB", None, "small", secs=50)
+    small = [(f.name, f.stat().st_size) for f in Path.home().glob("*/*.jp*g")]
+    ok(any(size < 300_000 for _, size in small), f"a small picture: {small}")
 
 
 def plans():
@@ -527,7 +584,7 @@ def article():
             ok(8 < f.duration / 1e6 < 13, f"it is {f.duration / 1e6:.1f} s long")
 
 
-SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend, "switches": switches, "windows": windows, "plans": plans, "article": article}
+SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend, "switches": switches, "controls": controls, "windows": windows, "files": files, "plans": plans, "article": article}
 
 
 def edit_text(handle):

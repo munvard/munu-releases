@@ -13,7 +13,7 @@ jobs:
       matrix:
         os: [windows-2025]
         sound: ['1']
-        scene: [switches, windows, plans]
+        scene: [switches, windows, files, controls]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env: { LIVE_SOUND: '${{ matrix.sound }}', LIVE_SCENE: '${{ matrix.scene }}' }
