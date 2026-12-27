@@ -596,7 +596,18 @@ def files():
     Image.effect_noise((3000, 2000), 80).convert("RGB").save(down / "holiday.jpg", quality=95)
     typed("Make a folder on my desktop called Taxes and move all PDFs from Downloads into it", None, "taxes", secs=40)
     ok(len(list((desk / "Taxes").glob("*.pdf"))) == 2, f"both PDFs are in Taxes: {list((desk / 'Taxes').glob('*'))}")
-    typed("Now zip that folder", None, "zip", secs=40)
+
+
+def small():
+    """A picture made smaller and a folder zipped (an own guest: 3 free answers, the setup takes some)."""
+    from PIL import Image
+
+    down, desk = Path.home() / "Downloads", Path.home() / "Desktop"
+    down.mkdir(exist_ok=True)
+    Image.effect_noise((3000, 2000), 80).convert("RGB").save(down / "holiday.jpg", quality=95)
+    (desk / "Taxes").mkdir(parents=True, exist_ok=True)
+    (desk / "Taxes" / "may.txt").write_text("may", "utf-8")
+    typed("Zip the Taxes folder on my desktop", None, "zip", secs=40)
     ok(bool(list(desk.glob("*.zip"))), f"a zip: {[str(f) for f in Path.home().glob('*/*.zip')]}")
     typed("Make holiday.jpg in Downloads smaller than 300 KB", None, "small", secs=50)
     small = [(f.name, f.stat().st_size) for f in Path.home().glob("*/*.jp*g")]
@@ -604,12 +615,12 @@ def files():
 
 
 def plans():
-    """A reminder that repeats, the volume, a real presentation."""
-    typed("Remind me every weekday at 5 pm to stretch", None, "weekday", secs=30)
-    typed("What computer is this and how much memory does it have?", "GB", "facts", secs=40)
+    """A real presentation, a reminder that repeats, the computer's facts."""
     typed("Make a presentation about bees with 3 slides", None, "bees", secs=75)
     decks = [f for d in ("Documents", "Desktop", "Downloads") for f in (Path.home() / d).rglob("*.pptx")]
     ok(len(decks) == 1, f"a real PowerPoint file: {decks}")
+    typed("Remind me every weekday at 5 pm to stretch", "weekday", "weekday", secs=30)
+    typed("What computer is this and how much memory does it have?", "GB", "facts", secs=40)
 
 
 def article():
@@ -637,7 +648,7 @@ def article():
             ok(8 < f.duration / 1e6 < 13, f"it is {f.duration / 1e6:.1f} s long")
 
 
-SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend, "switches": switches, "controls": controls, "windows": windows, "files": files, "plans": plans, "article": article, "ready": ready}
+SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend, "switches": switches, "controls": controls, "windows": windows, "files": files, "small": small, "plans": plans, "article": article, "ready": ready}
 
 
 def edit_text(handle):
