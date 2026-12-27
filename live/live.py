@@ -615,12 +615,9 @@ def small():
 
 
 def plans():
-    """A real presentation, a reminder that repeats, the computer's facts."""
-    typed("Make a presentation about bees with 3 slides", None, "bees", secs=75)
-    decks = [f for d in ("Documents", "Desktop", "Downloads") for f in (Path.home() / d).rglob("*.pptx")]
-    ok(len(decks) == 1, f"a real PowerPoint file: {decks}")
-    typed("Remind me every weekday at 5 pm to stretch", "weekday", "weekday", secs=30)
+    """The computer's facts and a reminder that repeats (a presentation needs an account: not possible here)."""
     typed("What computer is this and how much memory does it have?", "GB", "facts", secs=40)
+    typed("Remind me every weekday at 5 pm to stretch", "weekday", "weekday", secs=30)
 
 
 def article():
