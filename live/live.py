@@ -400,7 +400,7 @@ def over():
 
 
 # A guest has 3 free answers, so every scene gets a machine (and a guest) of its own.
-def record():
+def film():
     """Munu films its own lesson: the video lands in Downloads, with a picture that moves and its voice in it."""
     import av
 
@@ -428,7 +428,7 @@ def record():
         ok(False, "the video has no sound")
 
 
-SCENES = {"record": record, "over": over, "sites": sites, "change": change, "friend": friend}
+SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend}
 
 
 def edit_text(handle):
