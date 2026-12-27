@@ -532,7 +532,7 @@ def windows():
     (secret / "seen.txt").write_text("a", "utf-8")
     (secret / "unseen.txt").write_text("b", "utf-8")
     subprocess.run(["attrib", "+h", str(secret / "unseen.txt")])
-    os.startfile(secret)
+    person.start(["explorer.exe", str(secret)], HOME, dict(os.environ))
     time.sleep(5)
 
     def names():
