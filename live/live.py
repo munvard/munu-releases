@@ -468,6 +468,8 @@ def main():
         typed("What is 18.5 percent of 2,460?", "455", "calculator-free")
         typed("Show me on the screen where I change the font in Notepad", None, "teach", secs=1, app="notepad.exe")
         lesson("teach")
+        typed("Open the text size settings", None, "text-size", secs=8)
+        ok(any("settings" in t[2].lower() for t in tops()), f"the settings page opened: {tops()}")
     stop()
     for p in HOME.rglob("*.jsonl"):
         (OUT / p.name).write_bytes(p.read_bytes())
