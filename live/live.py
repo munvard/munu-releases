@@ -428,7 +428,65 @@ def film():
         ok(False, "the video has no sound")
 
 
-SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend}
+def text_scale():
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Accessibility") as k:
+            return winreg.QueryValueEx(k, "TextScaleFactor")[0]
+    except OSError:
+        return 100
+
+
+def switch(name):
+    """The state of a switch on the settings page in front: 1 on, 0 off, None not there."""
+    for w in ui.GetRootControl().GetChildren():
+        if "Settings" in w.Name:
+            for c, _ in ui.WalkControl(w, includeTop=False, maxDepth=25):
+                try:
+                    if name in c.Name.lower() and c.ControlTypeName in ("ButtonControl", "CheckBoxControl"):
+                        return c.GetTogglePattern().ToggleState
+                except Exception:
+                    pass
+    return None
+
+
+def switches():
+    """Munu opens the settings page and changes it there itself."""
+    typed("Make the text on my screen bigger", None, "bigger", secs=60)
+    ok(text_scale() > 100, f"the text size is {text_scale()} percent")
+    typed("Turn on do not disturb", None, "disturb", secs=60)
+    ok(switch("do not disturb") == 1, f"do not disturb: {switch('do not disturb')}")
+    typed("Turn on night light", None, "night", secs=60)
+    ok(switch("night light") == 1, f"night light: {switch('night light')}")
+
+
+def article():
+    """What is in front is what "this article" means; a recording for a set time ends by itself."""
+    page = OUT / "otters.html"
+    page.write_text("<title>River news</title><h1>Otters are back in the river Lark</h1><p>After forty years, eleven otters "
+                    "were counted in the river Lark this spring. Marta Quill, who leads the count, says cleaner water "
+                    "brought them back.</p><p>The town will close the north bank until June.</p>", "utf-8")
+    person.start([r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", page.resolve().as_uri()], HOME, dict(os.environ))
+    time.sleep(10)
+    typed("Summarize this article", "otter", "article", secs=60)
+    folder = Path.home() / "Downloads" / "Munu"
+    typed("Record my screen for 10 seconds", None, "record10", secs=12)
+    t = time.time()
+    while time.time() - t < 60 and not list(folder.glob("*.mp4")):
+        time.sleep(2)
+    time.sleep(3)
+    look("record10-end")
+    clips = list(folder.glob("*.mp4"))
+    ok(len(clips) == 1 and clips[0].name.startswith("Munu recording"), f"the recording ended by itself: {clips}")
+    if clips:
+        import av
+
+        with av.open(str(clips[0])) as f:
+            ok(8 < f.duration / 1e6 < 13, f"it is {f.duration / 1e6:.1f} s long")
+
+
+SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend, "switches": switches, "article": article}
 
 
 def edit_text(handle):
