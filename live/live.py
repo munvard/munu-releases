@@ -620,6 +620,27 @@ def plans():
     typed("Remind me every weekday at 5 pm to stretch", "weekday", "weekday", secs=30)
 
 
+def select():
+    """What the person marked is read and changed in its place, with Munu's typing box in between."""
+    page = Path.home() / "Desktop" / "letter.txt"
+    page.write_text("Dear Anna, teh meetting is on Fryday at noon.", "utf-8")
+    person.start(["notepad.exe", str(page)], HOME, dict(os.environ))
+    time.sleep(5)
+    ui.SendKeys("{Ctrl}a")
+    typed("Fix the spelling in what I selected", None, "select-fix", secs=30)
+    now = " ".join(notepad())
+    ok("the meeting is on Friday at noon" in now, f"the marked text was fixed in place: {now[:200]}")
+    ui.SendKeys("{Esc}")
+    for w in ui.GetRootControl().GetChildren():
+        if w.ClassName == "Notepad":
+            w.SetActive()
+    time.sleep(1)
+    ui.SendKeys("{Ctrl}a")
+    typed("Translate the selected text to Spanish", None, "select-spanish", secs=30)
+    now = " ".join(notepad())
+    ok("viernes" in now.lower() or any("viernes" in w.lower() for w in words()), f"in Spanish: {now[:200]}")
+
+
 def article():
     """What is in front is what "this article" means; a recording for a set time ends by itself."""
     page = OUT / "otters.html"
@@ -629,7 +650,7 @@ def article():
     person.start([r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", page.resolve().as_uri()], HOME, dict(os.environ))
     time.sleep(10)
     # "June" stands behind the typing box: only a look behind Munu's own window finds it
-    typed("Summarize this article, and until when is the north bank closed?", "june", "article", secs=60)
+    typed("Summarize this article, and until when is the north bank closed?", "June", "article", secs=60)
     folder = Path.home() / "Downloads" / "Munu"
     typed("Record my screen for 10 seconds", None, "record10", secs=12)
     t = time.time()
@@ -646,7 +667,7 @@ def article():
             ok(8 < f.duration / 1e6 < 13, f"it is {f.duration / 1e6:.1f} s long")
 
 
-SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend, "switches": switches, "controls": controls, "windows": windows, "files": files, "small": small, "plans": plans, "article": article, "ready": ready}
+SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend, "switches": switches, "controls": controls, "windows": windows, "files": files, "small": small, "plans": plans, "article": article, "select": select, "ready": ready}
 
 
 def edit_text(handle):
