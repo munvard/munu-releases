@@ -506,6 +506,7 @@ $w.ShowDialog() | Out-Null
     typed("Turn on night mode there", None, "nightmode", secs=35)
     ok(now()[1] == 1, f"slider and switch: {now()}")
     typed("Is night mode on in that window, and where is the slider?", "150", "state", secs=35)
+    ok(now()[1] == 1, f"the typing key did not touch the box: {now()}")
 
 
 def windows():
@@ -526,10 +527,25 @@ def windows():
                 say(f"WINDOW {w.Name[:40]}: {w.BoundingRectangle}")
         except Exception:
             pass
-    typed("Show me hidden files", None, "hidden", secs=60)
+    secret = HOME / "Papers"
+    secret.mkdir(exist_ok=True)
+    (secret / "seen.txt").write_text("a", "utf-8")
+    (secret / "unseen.txt").write_text("b", "utf-8")
+    subprocess.run(["attrib", "+h", str(secret / "unseen.txt")])
+    os.startfile(secret)
+    time.sleep(5)
+
+    def names():
+        w = ui.WindowControl(searchDepth=1, RegexName="Papers.*")
+        return sorted(c.Name for c, _ in ui.WalkControl(w, maxDepth=25) if c.ControlTypeName == "ListItemControl") if w.Exists(3) else None
+
+    say(f"PAPERS before: {names()}")
+    typed("Show me hidden files", None, "hidden", secs=30)
+    ok(any("unseen" in n for n in names() or []), f"the open folder shows it: {names()}")
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced") as k:
         ok(winreg.QueryValueEx(k, "Hidden")[0] == 1, "hidden files are shown")
-    typed("Empty the recycle bin", None, "bin", secs=60)
+    typed("Stop hiding the file extensions like .pdf", None, "ends", secs=30)
+    ok("seen.txt" in (names() or []), f"the open folder shows the endings: {names()}")
 
 
 def files():
