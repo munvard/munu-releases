@@ -627,7 +627,7 @@ def select():
     person.start(["notepad.exe", str(page)], HOME, dict(os.environ))
     time.sleep(5)
     ui.SendKeys("{Ctrl}a")
-    typed("Fix the spelling in what I selected", None, "select-fix", secs=30)
+    typed("Fix the spelling in what I selected", "noon", "select-fix", secs=30)
     now = " ".join(notepad())
     ok("the meeting is on Friday at noon" in now, f"the marked text was fixed in place: {now[:200]}")
     ui.SendKeys("{Esc}")
@@ -636,7 +636,7 @@ def select():
             w.SetActive()
     time.sleep(1)
     ui.SendKeys("{Ctrl}a")
-    typed("Translate the selected text to Spanish", None, "select-spanish", secs=30)
+    typed("Translate the selected text to Spanish", "viernes", "select-spanish", secs=30)
     now = " ".join(notepad())
     ok("viernes" in now.lower() or any("viernes" in w.lower() for w in words()), f"in Spanish: {now[:200]}")
 
