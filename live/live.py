@@ -438,16 +438,22 @@ def text_scale():
         return 100
 
 
-def switch(name):
-    """The state of a switch on the settings page in front: 1 on, 0 off, None not there."""
+def switch(name, page):
+    """The state of a switch on a settings page: 1 on, 0 off, None not there."""
+    os.startfile(f"ms-settings:{page}")
+    time.sleep(4)
     for w in ui.GetRootControl().GetChildren():
-        if "Settings" in w.Name:
+        try:
+            if "Settings" not in w.Name:
+                continue
             for c, _ in ui.WalkControl(w, includeTop=False, maxDepth=25):
-                try:
-                    if name in c.Name.lower() and c.ControlTypeName in ("ButtonControl", "CheckBoxControl"):
+                if c.Name.lower().startswith(name) and c.ControlTypeName in ("ButtonControl", "CheckBoxControl"):
+                    try:
                         return c.GetTogglePattern().ToggleState
-                except Exception:
-                    pass
+                    except Exception:
+                        pass
+        except Exception:
+            pass  # the page changed while it was read
     return None
 
 
@@ -456,9 +462,44 @@ def switches():
     typed("Make the text on my screen bigger", None, "bigger", secs=60)
     ok(text_scale() > 100, f"the text size is {text_scale()} percent")
     typed("Turn on do not disturb", None, "disturb", secs=60)
-    ok(switch("do not disturb") == 1, f"do not disturb: {switch('do not disturb')}")
+    now = switch("do not disturb", "notifications")
+    ok(now == 1, f"do not disturb: {now}")
     typed("Turn on night light", None, "night", secs=60)
-    ok(switch("night light") == 1, f"night light: {switch('night light')}")
+    now = switch("night light", "display")
+    ok(now == 1, f"night light: {now}")
+
+
+def windows():
+    """Two windows side by side, the recycle bin, hidden files: small jobs on the desktop."""
+    import winreg
+
+    junk = Path.home() / "Desktop" / "old list.txt"
+    junk.write_text("old", "utf-8")
+    subprocess.run(["powershell", "-NoProfile", "-Command", "Add-Type -A Microsoft.VisualBasic; "
+                    f"[Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile('{junk}','OnlyErrorDialogs','SendToRecycleBin')"])
+    person.start(["notepad.exe"], HOME, dict(os.environ))
+    person.start([r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", "about:blank"], HOME, dict(os.environ))
+    time.sleep(8)
+    typed("Put Edge on the left and Notepad on the right", None, "sides", secs=40)
+    for w in ui.GetRootControl().GetChildren():
+        try:
+            if w.ClassName == "Notepad" or "Edge" in w.Name:
+                say(f"WINDOW {w.Name[:40]}: {w.BoundingRectangle}")
+        except Exception:
+            pass
+    typed("Show me hidden files", None, "hidden", secs=60)
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced") as k:
+        ok(winreg.QueryValueEx(k, "Hidden")[0] == 1, "hidden files are shown")
+    typed("Empty the recycle bin", None, "bin", secs=60)
+
+
+def plans():
+    """A reminder that repeats, the volume, a real presentation."""
+    typed("Remind me every weekday at 5 pm to stretch", None, "weekday", secs=30)
+    typed("What computer is this and how much memory does it have?", "GB", "facts", secs=40)
+    typed("Make a presentation about bees with 3 slides", None, "bees", secs=75)
+    decks = [f for d in ("Documents", "Desktop", "Downloads") for f in (Path.home() / d).rglob("*.pptx")]
+    ok(len(decks) == 1, f"a real PowerPoint file: {decks}")
 
 
 def article():
@@ -486,7 +527,7 @@ def article():
             ok(8 < f.duration / 1e6 < 13, f"it is {f.duration / 1e6:.1f} s long")
 
 
-SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend, "switches": switches, "article": article}
+SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend, "switches": switches, "windows": windows, "plans": plans, "article": article}
 
 
 def edit_text(handle):
