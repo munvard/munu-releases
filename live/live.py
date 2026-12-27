@@ -560,6 +560,31 @@ def windows():
     ok("seen.txt" in (names() or []), f"the open folder shows the endings: {names()}")
 
 
+def outputs():
+    """Every connected sound output and the one in use."""
+    from pycaw.constants import DEVICE_STATE, EDataFlow
+    from pycaw.pycaw import AudioUtilities
+
+    every = AudioUtilities.GetDeviceEnumerator()
+    found = every.EnumAudioEndpoints(EDataFlow.eRender.value, DEVICE_STATE.ACTIVE.value)
+    all_ = [AudioUtilities.CreateDevice(found.Item(i)) for i in range(found.GetCount())]
+    now = every.GetDefaultAudioEndpoint(0, 0).GetId()
+    return [d.FriendlyName for d in all_], next(d.FriendlyName for d in all_ if d.id == now)
+
+
+def ready():
+    """An email that opens written, and the sound switched to another output."""
+    typed("Write an email in Gmail to anna@example.com that I will be ten minutes late today", None, "email", secs=30)
+    ok(any("mail" in t[2].lower() or "google" in t[2].lower() for t in tops()), f"the mail page opened: {tops()}")
+    names, now = outputs()
+    say(f"OUTPUTS {names}, in use: {now}")
+    other = next((n for n in names if n != now), "")
+    typed(f"Switch the sound to {other.split(' (')[0] or 'my headphones'}", None, "output", secs=25)
+    after = outputs()[1]
+    ok(after == other if other else after == now, f"the sound comes out of {after}")
+    typed("Write an email to anna@example.com that I will be late", None, "email-app", secs=30)
+
+
 def files():
     """Real files moved, zipped and made smaller."""
     from PIL import Image
@@ -612,7 +637,7 @@ def article():
             ok(8 < f.duration / 1e6 < 13, f"it is {f.duration / 1e6:.1f} s long")
 
 
-SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend, "switches": switches, "controls": controls, "windows": windows, "files": files, "plans": plans, "article": article}
+SCENES = {"film": film, "over": over, "sites": sites, "change": change, "friend": friend, "switches": switches, "controls": controls, "windows": windows, "files": files, "plans": plans, "article": article, "ready": ready}
 
 
 def edit_text(handle):
