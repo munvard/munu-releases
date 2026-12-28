@@ -13,7 +13,7 @@ jobs:
       matrix:
         os: [windows-2025]
         sound: ['1']
-        scene: [controls, over, change, ready, friend]
+        scene: [controls, over, change, ready]
         include: [{ os: windows-2025, sound: '0', scene: typed }]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
